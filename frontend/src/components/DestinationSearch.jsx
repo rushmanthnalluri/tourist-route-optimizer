@@ -112,15 +112,15 @@ export default function DestinationSearch() {
             autoComplete="off"
           />
           {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="absolute right-2 top-2 text-gray-400 hover:text-gray-600"
-              aria-label="Clear search"
-            >
-              <X size={14} />
-            </button>
-          )}
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-2 p-2 text-gray-400 hover:text-gray-600 min-w-[44px] min-h-[44px] flex items-center justify-center"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
         </div>
         <select title="Select dropdown" aria-label="Select dropdown" id="sel-4a1702"
           className="inp text-[11px] mt-1.5 w-full py-1.5"
@@ -154,11 +154,11 @@ export default function DestinationSearch() {
                   ${isGoal && !isStart ? 'border-indigo-300 bg-indigo-50/50' : ''}
                   ${!isStart && !isGoal ? 'border-gray-100 bg-white hover:border-gray-200' : ''}`}
               >
-                <button
-                  type="button"
-                  className="w-full text-left"
-                  onClick={() => pickResult(a)}
-                >
+              <button
+                type="button"
+                onClick={() => pickResult(a)}
+                className="w-full text-left"
+              >
                   <div className="flex items-start justify-between gap-1">
                     <p className="text-xs font-semibold text-gray-900 leading-tight pr-1">
                       {a.name}
@@ -183,22 +183,22 @@ export default function DestinationSearch() {
                   <button
                     type="button"
                     onClick={() => setStartId(a.id)}
-                    className={`flex-1 text-[10px] py-1 rounded-md font-medium
+                    className={`flex-1 text-xs py-2 rounded-md font-medium
                       ${isStart
                         ? 'bg-orange-500 text-white'
-                        : 'bg-orange-50 text-orange-700 hover:bg-orange-100'}`}
+                        : 'bg-orange-50 text-orange-600 hover:bg-orange-100'}`}
                   >
-                    {isStart ? '📍 Start' : 'Start'}
+                    {isStart ? '📍 Start' : 'Set Start'}
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleGoal(a.id)}
                     disabled={isStart}
-                    className={`flex-1 text-[10px] py-1 rounded-md font-medium
+                    className={`flex-1 text-xs py-2 rounded-md font-medium
                       ${isGoal && !isStart
                         ? 'bg-indigo-500 text-white'
-                        : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'}
-                      disabled:opacity-40`}
+                        : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'}
+                      disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
                     {isGoal && !isStart ? '✓ Goal' : '+ Goal'}
                   </button>
@@ -206,10 +206,10 @@ export default function DestinationSearch() {
                     <button
                       type="button"
                       onClick={() => removeCustomPlace(a.id)}
-                      className="px-1.5 text-gray-400 hover:text-red-500"
+                      className="px-3 text-gray-400 hover:text-red-500 min-w-[44px] min-h-[44px] flex items-center justify-center"
                       title="Remove custom place"
                     >
-                      <X size={12} />
+                      <X size={14} />
                     </button>
                   )}
                 </div>

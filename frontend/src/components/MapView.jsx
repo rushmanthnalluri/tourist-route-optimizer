@@ -179,7 +179,7 @@ export default function MapView({
     <MapContainer
       center={HYD_CENTRE}
       zoom={12}
-      style={{ width: '100%', height: '100%', borderRadius: '12px' }}
+      style={{ width: '100%', height: '100%', borderRadius: '8px', touchAction: 'none' }}
     >
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

@@ -103,7 +103,7 @@ export default function SearchPanel({ attractions, routePath, startId, goalIds, 
         <div className="grid grid-cols-3 gap-1">
           {ALGORITHMS.map(a => (
             <button key={a} onClick={() => setAlgorithm(a)}
-              className={`text-xs py-1 rounded font-medium transition-colors
+              className={`text-xs py-2 rounded font-medium transition-colors
                 ${algorithm === a ? 'text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
               style={algorithm === a ? { backgroundColor: ALG_COLORS[a] } : {}}>
               {a.toUpperCase()}
@@ -115,7 +115,7 @@ export default function SearchPanel({ attractions, routePath, startId, goalIds, 
         <div className="flex gap-1">
           {COST_MODES.map(m => (
             <button key={m} onClick={() => setCostMode(m)}
-              className={`flex-1 text-xs py-1 rounded transition-colors
+              className={`flex-1 text-xs py-2 rounded transition-colors
                 ${costMode === m ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
               {m}
             </button>

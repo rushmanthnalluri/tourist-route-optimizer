@@ -67,29 +67,31 @@ export default function HomePage() {
   )
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
+    <div className="flex flex-col flex-1 overflow-y-auto md:overflow-hidden">
       
-      <div className="shrink-0 bg-white border-b border-gray-200 px-8 py-6">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+      <div className="shrink-0 bg-white border-b border-gray-200 px-4 py-4 md:px-8 md:py-6">
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900">
               Hyderabad Tourist Route Optimizer
             </h1>
-            <p className="text-gray-500 mt-1 text-sm max-w-xl">
+            <p className="text-gray-500 mt-1 text-xs md:text-sm max-w-xl">
               An intelligent AI system combining Search, CSP, Decision Theory, and
               Probabilistic Reasoning to plan your perfect Hyderabad itinerary.
               Use the sidebar to search destinations (e.g. Charminar) and set Start / Goal.
             </p>
           </div>
-          <div className="flex flex-col items-end gap-3 ml-4 shrink-0">
-            <div className="bg-gray-50 rounded-xl border border-gray-200 p-3 flex flex-col gap-2 min-w-[250px]">
-              <div className="flex justify-between items-center text-sm">
+          <div className="flex flex-col gap-2 md:min-w-[250px] md:max-w-xs shrink-0">
+            <div className="bg-gray-50 rounded-xl border border-gray-200 p-3 flex flex-col gap-2">
+              <div className="flex justify-between items-center text-xs md:text-sm">
                 <span className="font-medium text-gray-500">Start Location:</span>
-                <span className="font-semibold text-gray-900">{attractions.find(a => a.id === startId)?.name || 'Not selected'}</span>
+                <span className="font-semibold text-gray-900 truncate max-w-[120px] md:max-w-none">
+                  {attractions.find(a => a.id === startId)?.name || 'Not selected'}
+                </span>
               </div>
-              <div className="flex justify-between items-start text-sm">
+              <div className="flex justify-between items-start text-xs md:text-sm">
                 <span className="font-medium text-gray-500">Goals ({goalIds.length}):</span>
-                <span className="font-semibold text-gray-900 text-right max-w-[150px]">
+                <span className="font-semibold text-gray-900 text-right max-w-[120px] md:max-w-[150px] leading-tight">
                   {goalIds.length > 0 
                     ? goalIds.map(id => attractions.find(a => a.id === id)?.name?.split(' ')[0]).join(', ') 
                     : 'None selected'}

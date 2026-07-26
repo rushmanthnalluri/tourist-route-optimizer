@@ -16,7 +16,7 @@ export default function App() {
     <AppProvider>
       <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-gray-50">
         <NavSidebar />
-        <main className="flex flex-col flex-1 min-w-0 overflow-y-auto md:overflow-hidden relative z-0">
+        <main className="flex flex-col flex-1 min-w-0 overflow-hidden md:overscroll-none">
           <ErrorBoundary>
             <Routes>
               <Route path="/"    element={<HomePage />} />
