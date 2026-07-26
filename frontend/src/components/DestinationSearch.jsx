@@ -97,15 +97,15 @@ export default function DestinationSearch() {
   return (
     <div className="flex flex-col min-h-0 flex-1 border-t border-gray-100">
       <div className="px-3 pt-3 pb-2 shrink-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">
           Destinations
         </p>
         <div className="relative">
-          <Search size={13} className="absolute left-2.5 top-2.5 text-gray-400 pointer-events-none" />
+          <Search size={16} className="absolute left-3 top-3 text-gray-400 pointer-events-none" />
           <input title="Input field" aria-label="Input field" id="inp-9baeb2"
             ref={inputRef}
             type="search"
-            className="inp pl-8 text-xs w-full"
+            className="inp pl-10 text-sm w-full"
             placeholder="Search e.g. Charminar…"
             value={query}
             onChange={e => setQuery(e.target.value)}
@@ -115,15 +115,15 @@ export default function DestinationSearch() {
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="absolute right-2 top-2 p-2 text-gray-400 hover:text-gray-600 min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="absolute right-2 top-2 p-3 text-gray-400 hover:text-gray-600 min-w-[48px] min-h-[48px] flex items-center justify-center"
                 aria-label="Clear search"
               >
-                <X size={14} />
+                <X size={16} />
               </button>
             )}
         </div>
         <select title="Select dropdown" aria-label="Select dropdown" id="sel-4a1702"
-          className="inp text-[11px] mt-1.5 w-full py-1.5"
+          className="inp text-sm mt-2 w-full py-2.5"
           value={catFilter}
           onChange={e => setCatFilter(e.target.value)}
         >
@@ -137,7 +137,7 @@ export default function DestinationSearch() {
 
       <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 space-y-1">
         {filtered.length === 0 ? (
-          <p className="text-[11px] text-gray-400 px-2 py-4 text-center">
+          <p className="text-sm text-gray-400 px-2 py-4 text-center">
             No places match &quot;{query}&quot;
           </p>
         ) : (
@@ -159,31 +159,31 @@ export default function DestinationSearch() {
                 onClick={() => pickResult(a)}
                 className="w-full text-left"
               >
-                  <div className="flex items-start justify-between gap-1">
-                    <p className="text-xs font-semibold text-gray-900 leading-tight pr-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-900 leading-tight pr-1">
                       {a.name}
                     </p>
                     {!a.isCustom && (
-                      <span className="flex items-center gap-0.5 text-amber-500 shrink-0">
-                        <Star size={10} fill="currentColor" />
-                        <span className="text-[10px] text-gray-600">{a.rating}</span>
+                      <span className="flex items-center gap-1 text-amber-500 shrink-0">
+                        <Star size={14} fill="currentColor" />
+                        <span className="text-xs text-gray-600">{a.rating}</span>
                       </span>
                     )}
                   </div>
-                  <span className={`badge mt-1 text-[9px] ${catCls}`}>
+                  <span className="badge mt-1.5 text-xs ${catCls}">
                     {a.isCustom ? 'custom' : a.category}
                   </span>
                   {a.isCustom && a.snapName && (
-                    <p className="text-[9px] text-gray-400 mt-0.5">
+                    <p className="text-xs text-gray-400 mt-0.5">
                       Routes via {a.snapName}
                     </p>
                   )}
                 </button>
-                <div className="flex gap-1 mt-2">
+                <div className="flex gap-2 mt-2">
                   <button
                     type="button"
                     onClick={() => setStartId(a.id)}
-                    className={`flex-1 text-xs py-2 rounded-md font-medium
+                    className={`flex-1 text-sm py-2.5 rounded-lg font-medium transition-colors min-h-[48px]
                       ${isStart
                         ? 'bg-orange-500 text-white'
                         : 'bg-orange-50 text-orange-600 hover:bg-orange-100'}`}
@@ -194,7 +194,7 @@ export default function DestinationSearch() {
                     type="button"
                     onClick={() => toggleGoal(a.id)}
                     disabled={isStart}
-                    className={`flex-1 text-xs py-2 rounded-md font-medium
+                    className={`flex-1 text-sm py-2.5 rounded-lg font-medium transition-colors min-h-[48px]
                       ${isGoal && !isStart
                         ? 'bg-indigo-500 text-white'
                         : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'}
@@ -223,29 +223,29 @@ export default function DestinationSearch() {
         <button
           type="button"
           onClick={() => setShowAdd(v => !v)}
-          className="w-full flex items-center justify-center gap-1 text-[11px] font-medium text-primary-600 hover:bg-primary-50 py-1.5 rounded-lg"
+          className="w-full flex items-center justify-center gap-1 text-sm font-medium text-primary-600 hover:bg-primary-50 py-2.5 rounded-lg min-h-[48px]"
         >
-          <Plus size={13} />
+          <Plus size={16} />
           {showAdd ? 'Hide custom place' : 'Add custom place'}
         </button>
 
         {showAdd && (
-          <form onSubmit={submitCustom} className="space-y-2 bg-gray-50 rounded-lg p-2 border border-gray-100">
+          <form onSubmit={submitCustom} className="space-y-2 bg-gray-50 rounded-lg p-3 border border-gray-100">
             <input title="Input field" aria-label="Input field" id="inp-9a45bd"
-              className="inp text-xs w-full"
+              className="inp text-sm w-full"
               placeholder="Place name"
               value={customName}
               onChange={e => setCustomName(e.target.value)}
             />
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               <input title="Input field" aria-label="Input field" id="inp-d2c6a0"
-                className="inp text-xs"
+                className="inp text-sm"
                 placeholder="Latitude"
                 value={customLat}
                 onChange={e => setCustomLat(e.target.value)}
               />
               <input title="Input field" aria-label="Input field" id="inp-6f3e84"
-                className="inp text-xs"
+                className="inp text-sm"
                 placeholder="Longitude"
                 value={customLng}
                 onChange={e => setCustomLng(e.target.value)}
@@ -254,24 +254,24 @@ export default function DestinationSearch() {
             <button
               type="button"
               onClick={onMapPickClick}
-              className={`w-full text-[10px] py-1.5 rounded-md border flex items-center justify-center gap-1
+              className={`w-full text-sm py-2.5 rounded-lg border flex items-center justify-center gap-1 min-h-[48px]
                 ${mapPickActive
                   ? 'border-primary-500 bg-primary-50 text-primary-700'
                   : 'border-gray-200 text-gray-600 hover:bg-white'}`}
             >
-              <MapPin size={11} />
+              <MapPin size={14} />
               {mapPickActive ? 'Click the map…' : 'Pick on map'}
             </button>
             {mapPickActive && (
               <button
                 type="button"
                 onClick={cancelMapPick}
-                className="w-full text-[10px] text-gray-500"
+                className="w-full text-sm text-gray-500 min-h-[44px]"
               >
                 Cancel map pick
               </button>
             )}
-            <button type="submit" className="btn-primary w-full text-xs py-1.5">
+            <button type="submit" className="btn-primary w-full text-sm py-2.5 min-h-[48px]">
               Save place
             </button>
           </form>

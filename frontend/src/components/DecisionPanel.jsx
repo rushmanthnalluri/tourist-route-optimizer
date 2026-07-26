@@ -87,61 +87,61 @@ export default function DecisionPanel({ attractions, routePath, setLoading, setS
 
   return (
     <div className="space-y-4">
-      <div className="bg-yellow-950 border border-yellow-800 rounded p-3 text-xs text-yellow-200">
-        <strong>CO4 — Decision Theory</strong>
-        <p className="mt-1 text-yellow-300 leading-relaxed">
+      <div className="bg-yellow-950 border border-yellow-800 rounded-xl p-4 text-sm text-yellow-200">
+        <strong className="text-base">CO4 — Decision Theory</strong>
+        <p className="mt-1 text-yellow-300 leading-relaxed text-sm">
           Multi-attribute utility · Minimax (tourist vs. nature) · Alpha-Beta pruning ·
           Expected utility under weather uncertainty · Bounded rationality (satisficing policy).
         </p>
       </div>
 
-      <div className="space-y-2">
-        <div className="text-xs text-slate-400">Preferred Categories</div>
-        <div className="flex flex-wrap gap-1">
+      <div className="space-y-3">
+        <div className="text-sm text-slate-400">Preferred Categories</div>
+        <div className="flex flex-wrap gap-2">
           {CATEGORIES.map(c => (
             <button key={c} onClick={() => toggleCat(c)}
-              className={`text-[10px] px-2 py-0.5 rounded transition-colors
+              className={`text-sm px-3 py-2.5 rounded-xl font-medium transition-colors min-h-[44px]
                 ${prefCats.includes(c) ? 'bg-yellow-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
               {c}
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <div className="text-xs text-slate-400">Budget (₹)</div>
+            <div className="text-sm text-slate-400 mb-1">Budget (₹)</div>
             <input title="Input field" aria-label="Input field" id="inp-2b9a02" type="number" value={budget} onChange={e => setBudget(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none min-h-[48px]" />
           </div>
           <div>
-            <div className="text-xs text-slate-400">Time Slot</div>
+            <div className="text-sm text-slate-400 mb-1">Time Slot</div>
             <select title="Select dropdown" aria-label="Select dropdown" id="sel-14e91f" value={timeSlot} onChange={e => setTimeSlot(e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 mt-0.5">
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 min-h-[48px]">
               <option>morning</option><option>afternoon</option><option>evening</option>
             </select>
           </div>
           <div>
-            <div className="text-xs text-slate-400">Route Cost (₹)</div>
+            <div className="text-sm text-slate-400 mb-1">Route Cost (₹)</div>
             <input title="Input field" aria-label="Input field" id="inp-c316ee" type="number" value={totalCost} onChange={e => setTotalCost(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none min-h-[48px]" />
           </div>
           <div>
-            <div className="text-xs text-slate-400">Route Time (min)</div>
+            <div className="text-sm text-slate-400 mb-1">Route Time (min)</div>
             <input title="Input field" aria-label="Input field" id="inp-e018ec" type="number" value={totalTime} onChange={e => setTotalTime(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none min-h-[48px]" />
           </div>
         </div>
       </div>
 
-      <div className="border border-slate-700 rounded p-3 space-y-2">
-        <div className="text-xs font-semibold text-yellow-400">1. Utility Function U(route)</div>
-        <div className="text-xs text-slate-400">Route: IDs {routePath.slice(0,5).join(' → ')}{routePath.length > 5 ? '...' : ''}</div>
+      <div className="border border-slate-700 rounded-xl p-4 space-y-3">
+        <div className="text-sm font-semibold text-yellow-400">1. Utility Function U(route)</div>
+        <div className="text-sm text-slate-400">Route: IDs {routePath.slice(0,5).join(' → ')}{routePath.length > 5 ? '...' : ''}</div>
         <button onClick={runUtility}
-          className="w-full bg-yellow-700 hover:bg-yellow-600 text-white text-xs font-semibold py-1.5 rounded">
+          className="w-full bg-yellow-700 hover:bg-yellow-600 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
           Compute Utility
         </button>
         {utilResult && (
           <div className="space-y-2">
-            <div className="text-center text-2xl font-bold text-yellow-300">
+            <div className="text-center text-3xl font-bold text-yellow-300">
               {utilResult.utility?.toFixed(4)}
               <span className="text-xs text-slate-400 ml-2">/ ~1.0</span>
             </div>
@@ -164,33 +164,33 @@ export default function DecisionPanel({ attractions, routePath, setLoading, setS
         )}
       </div>
 
-      <div className="border border-slate-700 rounded p-3 space-y-2">
-        <div className="text-xs font-semibold text-yellow-400">2. Minimax + Alpha-Beta Pruning</div>
-        <div className="text-xs text-slate-400">Tourist (MAX) vs. Nature (MIN, disrupts attractions)</div>
+      <div className="border border-slate-700 rounded-xl p-4 space-y-3">
+        <div className="text-sm font-semibold text-yellow-400">2. Minimax + Alpha-Beta Pruning</div>
+        <div className="text-sm text-slate-400">Tourist (MAX) vs. Nature (MIN, disrupts attractions)</div>
         <div>
-          <div className="text-xs text-slate-400">Depth Limit: {depthLimit}</div>
+          <div className="text-sm text-slate-400 mb-1">Depth Limit: {depthLimit}</div>
           <input title="Input field" aria-label="Input field" id="inp-6cd4ed" type="range" min={2} max={6} value={depthLimit} onChange={e => setDepthLimit(+e.target.value)}
-            className="w-full accent-yellow-500 mt-0.5" />
+            className="w-full accent-yellow-500" />
         </div>
         <button onClick={runMinimax}
-          className="w-full bg-yellow-700 hover:bg-yellow-600 text-white text-xs font-semibold py-1.5 rounded">
+          className="w-full bg-yellow-700 hover:bg-yellow-600 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
           Run Minimax
         </button>
         {minimaxResult && (
-          <div className="text-xs space-y-1 text-slate-300">
+          <div className="text-sm space-y-1 text-slate-300">
             <div>Minimax value: <span className="text-yellow-300 font-bold">{minimaxResult.minimax_value}</span></div>
             <div>Best 1st choice: <span className="text-white">{minimaxResult.optimal_first_choice}</span></div>
-            <div className="grid grid-cols-2 gap-1 text-slate-400 text-[10px]">
+            <div className="grid grid-cols-2 gap-2 text-slate-400 text-sm">
               <span>Evaluated: {minimaxResult.nodes_evaluated}</span>
               <span>Pruned: {minimaxResult.nodes_pruned}</span>
               <span>Prune ratio: {(minimaxResult.pruning_ratio * 100).toFixed(1)}%</span>
               <span>Runtime: {minimaxResult.runtime_ms} ms</span>
             </div>
-            <div className="text-[10px] text-slate-500 mt-1">
+            <div className="text-sm text-slate-500 mt-1">
               Alpha-Beta trace (first 6 entries):
             </div>
             {(minimaxResult.trace || []).slice(0, 6).map((t, i) => (
-              <div key={i} className="text-[10px] text-slate-400 font-mono">
+              <div key={i} className="text-sm text-slate-400 font-mono">
                 [{t.action}] α={t.alpha?.toFixed(2)} β={t.beta?.toFixed(2)} val={t.val?.toFixed(3)}
               </div>
             ))}
@@ -198,27 +198,27 @@ export default function DecisionPanel({ attractions, routePath, setLoading, setS
         )}
       </div>
 
-      <div className="border border-slate-700 rounded p-3 space-y-2">
-        <div className="text-xs font-semibold text-yellow-400">3. Expected Utility (Weather Uncertainty)</div>
-        <div className="text-xs text-slate-400">EU = P(sunny)·U(sunny) + P(rain)·U(rain)</div>
+      <div className="border border-slate-700 rounded-xl p-4 space-y-3">
+        <div className="text-sm font-semibold text-yellow-400">3. Expected Utility (Weather Uncertainty)</div>
+        <div className="text-sm text-slate-400">EU = P(sunny)·U(sunny) + P(rain)·U(rain)</div>
         <div className="flex justify-between items-center">
-          <div className="text-xs text-slate-400">P(rain) = {rainProb.toFixed(2)}</div>
-          <button onClick={fetchLiveWeather} className="text-[9px] bg-slate-700 hover:bg-slate-600 px-1 rounded text-slate-300">Live</button>
+          <div className="text-sm text-slate-400">P(rain) = {rainProb.toFixed(2)}</div>
+          <button onClick={fetchLiveWeather} className="text-sm bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-slate-300 min-h-[44px]">Live</button>
         </div>
         <div>
           <input title="Input field" aria-label="Input field" id="inp-d86adf" type="range" min={0} max={1} step={0.05} value={rainProb} onChange={e => setRainProb(+e.target.value)}
-            className="w-full accent-yellow-500 mt-0.5" />
+            className="w-full accent-yellow-500" />
         </div>
         <button onClick={runEU}
-          className="w-full bg-yellow-700 hover:bg-yellow-600 text-white text-xs font-semibold py-1.5 rounded">
+          className="w-full bg-yellow-700 hover:bg-yellow-600 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
           Compute Expected Utility
         </button>
         {euResult && (
           <div className="overflow-x-auto">
-            <table className="w-full text-[10px] text-slate-400">
+            <table className="w-full text-sm text-slate-400">
               <thead>
                 <tr className="border-b border-slate-700">
-                  <th className="text-left py-0.5">Attraction</th>
+                  <th className="text-left py-2">Attraction</th>
                   <th className="text-right">U(sunny)</th>
                   <th className="text-right">U(rain)</th>
                   <th className="text-right">EU</th>
@@ -228,7 +228,7 @@ export default function DecisionPanel({ attractions, routePath, setLoading, setS
               <tbody>
                 {(euResult.results || []).map((r, i) => (
                   <tr key={i} className="border-b border-slate-800">
-                    <td className="py-0.5 truncate max-w-[90px]">{r.name}</td>
+                    <td className="py-2 truncate max-w-[90px]">{r.name}</td>
                     <td className="text-right">{r.utility_sunny}</td>
                     <td className="text-right">{r.utility_rain}</td>
                     <td className="text-right text-yellow-300">{r.expected_utility}</td>
@@ -238,7 +238,7 @@ export default function DecisionPanel({ attractions, routePath, setLoading, setS
               </tbody>
               <tfoot>
                 <tr className="font-bold border-t border-slate-700 text-yellow-300 bg-slate-800/50">
-                  <td className="py-1 pl-1">Total EU</td>
+                  <td className="py-2 pl-1">Total EU</td>
                   <td className="text-right"></td>
                   <td className="text-right"></td>
                   <td className="text-right">{((euResult.results || []).reduce((acc, r) => acc + (r.expected_utility || 0), 0)).toFixed(3)}</td>

@@ -90,20 +90,20 @@ export default function SearchPanel({ attractions, routePath, startId, goalIds, 
   return (
     <div className="space-y-4">
       
-      <div className="bg-blue-950 border border-blue-800 rounded p-3 text-xs text-blue-200">
-        <strong>CO2 — Search Algorithms</strong>
-        <p className="mt-1 text-blue-300 leading-relaxed">
+      <div className="bg-blue-950 border border-blue-800 rounded-xl p-4 text-sm text-blue-200">
+        <strong className="text-base">CO2 — Search Algorithms</strong>
+        <p className="mt-1 text-blue-300 leading-relaxed text-sm">
           BFS (breadth-first) · DFS (depth-first) · UCS (uniform-cost) · A* (f=g+h) · Greedy (f=h) · IDA* (memory-bounded).
           Heuristic h(n) = straight-line distance to nearest unvisited goal (admissible + consistent).
         </p>
       </div>
 
-      <div className="space-y-2">
-        <div className="text-xs text-slate-400">Algorithm</div>
-        <div className="grid grid-cols-3 gap-1">
+      <div className="space-y-3">
+        <div className="text-sm text-slate-400">Algorithm</div>
+        <div className="grid grid-cols-3 gap-2">
           {ALGORITHMS.map(a => (
             <button key={a} onClick={() => setAlgorithm(a)}
-              className={`text-xs py-2 rounded font-medium transition-colors
+              className={`text-sm py-3 rounded-xl font-medium transition-colors min-h-[48px]
                 ${algorithm === a ? 'text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
               style={algorithm === a ? { backgroundColor: ALG_COLORS[a] } : {}}>
               {a.toUpperCase()}
@@ -111,48 +111,48 @@ export default function SearchPanel({ attractions, routePath, startId, goalIds, 
           ))}
         </div>
 
-        <div className="text-xs text-slate-400">Cost Mode</div>
-        <div className="flex gap-1">
+        <div className="text-sm text-slate-400">Cost Mode</div>
+        <div className="flex gap-2">
           {COST_MODES.map(m => (
             <button key={m} onClick={() => setCostMode(m)}
-              className={`flex-1 text-xs py-2 rounded transition-colors
+              className={`flex-1 text-sm py-3 rounded-xl font-medium transition-colors min-h-[48px]
                 ${costMode === m ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
               {m}
             </button>
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <div className="text-xs text-slate-400">Budget (₹)</div>
+            <div className="text-sm text-slate-400 mb-1">Budget (₹)</div>
             <input title="Input field" aria-label="Input field" id="inp-2e8bc8" type="number" value={budget} onChange={e => setBudget(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none focus:border-orange-500 mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-orange-500 min-h-[48px]" />
           </div>
           <div>
-            <div className="text-xs text-slate-400">Max Time (min)</div>
+            <div className="text-sm text-slate-400 mb-1">Max Time (min)</div>
             <input title="Input field" aria-label="Input field" id="inp-5c6602" type="number" value={maxTime} onChange={e => setMaxTime(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none focus:border-orange-500 mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-orange-500 min-h-[48px]" />
           </div>
         </div>
 
         <div className="flex gap-2">
           <button onClick={runSearch}
-            className="flex-1 bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold py-2 rounded transition-colors">
+            className="flex-1 bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
             ▶ Run {algorithm.toUpperCase()}
           </button>
           <button onClick={compareAll}
-            className="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold py-2 rounded transition-colors">
+            className="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
             Compare All
           </button>
         </div>
         <button onClick={fetchLiveTraffic}
-          className="w-full bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold py-2 rounded transition-colors">
+          className="w-full bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
           📡 Fetch Live Traffic (OSRM)
         </button>
       </div>
 
       {result && (
-        <div className={`rounded p-3 text-xs border ${result.success ? 'bg-green-950 border-green-800' : 'bg-red-950 border-red-800'}`}>
+        <div className={`rounded-xl p-4 text-sm border ${result.success ? 'bg-green-950 border-green-800' : 'bg-red-950 border-red-800'}`}>
           {result.success ? (
             <div className="space-y-1">
               <div className="font-semibold text-green-300">✅ Path found</div>

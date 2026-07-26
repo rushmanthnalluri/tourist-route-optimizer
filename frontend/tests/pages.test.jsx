@@ -86,15 +86,15 @@ describe('Pages', () => {
     api.runSearch.mockResolvedValue({ success: true, path: [1], trace: [{step:1}] });
     api.compareSearch.mockResolvedValue({ comparison: { BFS: { nodes_expanded: 1, runtime_ms: 1, total_distance_km: 1, success: true } } });
     render(<CO2Page />, { wrapper: Wrap });
-    fireEvent.click(screen.getByText('DFS'));
-    fireEvent.click(screen.getByText('Time'));
-    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '100' } });
-    await act(async () => { fireEvent.click(screen.getByText('Run DFS')); });
+    await act(async () => { fireEvent.click(screen.getByText('DFS')); });
+    await act(async () => { fireEvent.click(screen.getByText('Time')); });
+    await act(async () => { fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '100' } }); });
+    await act(async () => { fireEvent.click(screen.getByText('Run Search')); });
     
     await act(async () => { fireEvent.click(screen.getByText('Compare All')); });
     
     api.runSearch.mockRejectedValue(new Error('err'));
-    await act(async () => { fireEvent.click(screen.getByText('Run DFS')); });
+    await act(async () => { fireEvent.click(screen.getByText('Run Search')); });
     api.compareSearch.mockRejectedValue(new Error('err'));
     await act(async () => { fireEvent.click(screen.getByText('Compare All')); });
   });

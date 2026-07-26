@@ -77,9 +77,9 @@ export default function ProbabilisticPanel({ attractions, routePath, setLoading,
 
   return (
     <div className="space-y-4">
-      <div className="bg-purple-950 border border-purple-800 rounded p-3 text-xs text-purple-200">
-        <strong>CO5 — Probabilistic Reasoning</strong>
-        <p className="mt-1 text-purple-300 leading-relaxed">
+      <div className="bg-purple-950 border border-purple-800 rounded-xl p-4 text-sm text-purple-200">
+        <strong className="text-base">CO5 — Probabilistic Reasoning</strong>
+        <p className="mt-1 text-purple-300 leading-relaxed text-sm">
           Bayes' Rule · Bayesian Network (Weather→Crowd→WaitTime→Satisfaction) ·
           CPTs · Variable Elimination · Rejection / Likelihood-Weighting sampling ·
           HMM tourist state tracking · Sensor fusion.
@@ -87,19 +87,19 @@ export default function ProbabilisticPanel({ attractions, routePath, setLoading,
       </div>
 
       {/* Common evidence */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {[['Weather', weather, setWeather, ['sunny','cloudy','rain']],
           ['Time Slot', timeSlot, setTimeSlot, ['morning','afternoon','evening']],
           ['Day Type', dayType, setDayType, ['weekday','weekend','holiday']]].map(([label, val, setter, opts]) => (
           <div key={label}>
             <div className="flex justify-between items-center">
-              <div className="text-xs text-slate-400">{label}</div>
+              <div className="text-sm text-slate-400">{label}</div>
               {label === 'Weather' && (
-                <button onClick={fetchLiveWeather} className="text-[9px] bg-slate-700 hover:bg-slate-600 px-1 rounded text-slate-300">Live</button>
+                <button onClick={fetchLiveWeather} className="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-slate-300 min-h-[36px]">Live</button>
               )}
             </div>
             <select title={label} aria-label={label} id={`sel-prob-${label.toLowerCase().replace(/\s+/g, '-')}`} value={val} onChange={e => setter(e.target.value)}
-              className="w-full bg-slate-800 text-xs px-1.5 py-1.5 rounded border border-slate-700 mt-0.5">
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 min-h-[48px]">
               {opts.map(o => <option key={o}>{o}</option>)}
             </select>
           </div>
@@ -107,22 +107,22 @@ export default function ProbabilisticPanel({ attractions, routePath, setLoading,
       </div>
 
       {/* Section 1: Bayes' Rule */}
-      <div className="border border-slate-700 rounded p-3 space-y-2">
-        <div className="text-xs font-semibold text-purple-400">1. Bayes' Rule — Crowd Estimation</div>
+      <div className="border border-slate-700 rounded-xl p-4 space-y-3">
+        <div className="text-sm font-semibold text-purple-400">1. Bayes' Rule — Crowd Estimation</div>
         <div>
-          <div className="text-xs text-slate-400">Attraction</div>
+          <div className="text-sm text-slate-400 mb-1">Attraction</div>
           <select title="Select dropdown" aria-label="Select dropdown" id="sel-945d22" value={attractionId} onChange={e => setAttrId(+e.target.value)}
-            className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 mt-0.5">
+            className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 min-h-[48px]">
             {attractions.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
         <button onClick={runBayes}
-          className="w-full bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold py-1.5 rounded">
+          className="w-full bg-purple-700 hover:bg-purple-600 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
           Run Bayes Update
         </button>
         {bayesResult && (
           <div className="space-y-2">
-            <div className={`text-xs font-semibold ${bayesResult.recommendation === 'AVOID' ? 'text-red-400' : 'text-green-400'}`}>
+            <div className={`text-sm font-semibold ${bayesResult.recommendation === 'AVOID' ? 'text-red-400' : 'text-green-400'}`}>
               Recommendation: {bayesResult.recommendation}
             </div>
             <ResponsiveContainer width="100%" height={100}>
@@ -140,20 +140,20 @@ export default function ProbabilisticPanel({ attractions, routePath, setLoading,
       </div>
 
       {/* Section 2: BN Inference */}
-      <div className="border border-slate-700 rounded p-3 space-y-2">
-        <div className="text-xs font-semibold text-purple-400">2. Bayesian Network Inference</div>
-        <div className="text-xs text-slate-400">Query: P(Satisfaction | Weather, TimeSlot, DayType)</div>
-        <div className="flex gap-1">
+      <div className="border border-slate-700 rounded-xl p-4 space-y-3">
+        <div className="text-sm font-semibold text-purple-400">2. Bayesian Network Inference</div>
+        <div className="text-sm text-slate-400">Query: P(Satisfaction | Weather, TimeSlot, DayType)</div>
+        <div className="flex gap-2">
           {['exact','rejection','likelihood_weighting'].map(m => (
             <button key={m} onClick={() => setMethod(m)}
-              className={`flex-1 text-[10px] py-1 rounded transition-colors
+              className={`flex-1 text-sm py-2.5 rounded-xl font-medium transition-colors min-h-[44px]
                 ${method === m ? 'bg-purple-700 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
               {m === 'exact' ? 'Var Elim' : m === 'rejection' ? 'Rejection' : 'LW Sampling'}
             </button>
           ))}
         </div>
         <button onClick={runInfer}
-          className="w-full bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold py-1.5 rounded">
+          className="w-full bg-purple-700 hover:bg-purple-600 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
           Infer Satisfaction
         </button>
         {inferResult && (
@@ -188,21 +188,21 @@ export default function ProbabilisticPanel({ attractions, routePath, setLoading,
       </div>
 
       {/* Section 3: HMM */}
-      <div className="border border-slate-700 rounded p-3 space-y-2">
-        <div className="text-xs font-semibold text-purple-400">3. HMM Tourist State Tracking</div>
-        <div className="text-xs text-slate-400">Observations sequence (click to toggle):</div>
-        <div className="flex flex-wrap gap-1">
+      <div className="border border-slate-700 rounded-xl p-4 space-y-3">
+        <div className="text-sm font-semibold text-purple-400">3. HMM Tourist State Tracking</div>
+        <div className="text-sm text-slate-400">Observations sequence (click to toggle):</div>
+        <div className="flex flex-wrap gap-2">
           {HMM_OBS.map(obs => (
             <button key={obs} onClick={() => toggleObs(obs)}
-              className={`text-[10px] px-2 py-0.5 rounded transition-colors
+              className={`text-sm px-3 py-2 rounded-xl font-medium transition-colors min-h-[44px]
                 ${hmmObs.includes(obs) ? 'bg-purple-700 text-white' : 'bg-slate-800 text-slate-400'}`}>
               {obs.replace('_', ' ')}
             </button>
           ))}
         </div>
-        <div className="text-[10px] text-slate-400">Active: {hmmObs.join(' → ')}</div>
+        <div className="text-sm text-slate-400">Active: {hmmObs.join(' → ')}</div>
         <button onClick={runHMM}
-          className="w-full bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold py-1.5 rounded">
+          className="w-full bg-purple-700 hover:bg-purple-600 text-white text-sm font-semibold py-3 rounded-xl transition-colors min-h-[48px]">
           Track Tourist State
         </button>
         {hmmResult && (

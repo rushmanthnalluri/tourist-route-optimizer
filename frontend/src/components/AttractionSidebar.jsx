@@ -24,22 +24,22 @@ export default function AttractionSidebar({ attractions, startId, goalIds, onSet
 
   return (
     <div className="w-64 flex flex-col border-r border-slate-700 bg-slate-900 shrink-0">
-      <div className="p-3 border-b border-slate-700 space-y-2">
-        <h2 className="text-sm font-semibold text-slate-300">Attractions</h2>
-        <div className="relative">
-          <Search size={13} className="absolute left-2 top-2 text-slate-500" />
-          <input title="Input field" aria-label="Input field" id="inp-d06a5f"
-            className="w-full bg-slate-800 text-xs pl-7 pr-2 py-1.5 rounded border border-slate-700 focus:outline-none focus:border-orange-500"
-            placeholder="Search..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-        </div>
-        <select title="Select dropdown" aria-label="Select dropdown" id="sel-183b58"
-          className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none"
-          value={filter}
-          onChange={e => setFilter(e.target.value)}
-        >
+        <div className="p-3 border-b border-slate-700 space-y-2">
+          <h2 className="text-sm font-semibold text-slate-300">Attractions</h2>
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-3 text-slate-500" />
+            <input title="Input field" aria-label="Input field" id="inp-d06a5f"
+              className="w-full bg-slate-800 text-sm pl-9 pr-3 py-2.5 rounded border border-slate-700 focus:outline-none focus:border-orange-500 min-h-[48px]"
+              placeholder="Search..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+          <select title="Select dropdown" aria-label="Select dropdown" id="sel-183b58"
+            className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded border border-slate-700 focus:outline-none min-h-[48px]"
+            value={filter}
+            onChange={e => setFilter(e.target.value)}
+          >
           {categories.map(c => <option key={c} value={c}>{c === 'all' ? 'All categories' : c}</option>)}
         </select>
       </div>

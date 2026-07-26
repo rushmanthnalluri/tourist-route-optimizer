@@ -55,51 +55,51 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
         </p>
       </div>
 
-      <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <div className="text-xs text-slate-400">Budget (₹)</div>
+            <div className="text-sm text-slate-400 mb-1">Budget (₹)</div>
             <input title="Input field" aria-label="Input field" id="inp-307576" type="number" value={budget} onChange={e => setBudget(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none min-h-[48px]" />
           </div>
           <div>
-            <div className="text-xs text-slate-400">Max Time (min)</div>
+            <div className="text-sm text-slate-400 mb-1">Max Time (min)</div>
             <input title="Input field" aria-label="Input field" id="inp-5712fa" type="number" value={maxTime} onChange={e => setMaxTime(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none min-h-[48px]" />
           </div>
           <div>
-            <div className="text-xs text-slate-400">Start Hour</div>
+            <div className="text-sm text-slate-400 mb-1">Start Hour</div>
             <input title="Input field" aria-label="Input field" id="inp-6f27d1" type="number" min={6} max={18} value={startHour} onChange={e => setStartHour(+e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 focus:outline-none mt-0.5" />
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none min-h-[48px]" />
           </div>
           <div>
-            <div className="text-xs text-slate-400">Cost Mode</div>
+            <div className="text-sm text-slate-400 mb-1">Cost Mode</div>
             <select title="Select dropdown" aria-label="Select dropdown" id="sel-a269c2" value={costMode} onChange={e => setCostMode(e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 mt-0.5">
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 min-h-[48px]">
               <option>distance</option><option>cost</option><option>time</option>
             </select>
           </div>
           <div>
-            <div className="text-xs text-slate-400">Weather</div>
+            <div className="text-sm text-slate-400 mb-1">Weather</div>
             <select title="Select dropdown" aria-label="Select dropdown" id="sel-74e9a4" value={weather} onChange={e => setWeather(e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 mt-0.5">
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 min-h-[48px]">
               <option>sunny</option><option>cloudy</option><option>rain</option>
             </select>
           </div>
           <div>
-            <div className="text-xs text-slate-400">Day Type</div>
+            <div className="text-sm text-slate-400 mb-1">Day Type</div>
             <select title="Select dropdown" aria-label="Select dropdown" id="sel-7d4e67" value={dayType} onChange={e => setDayType(e.target.value)}
-              className="w-full bg-slate-800 text-xs px-2 py-1.5 rounded border border-slate-700 mt-0.5">
+              className="w-full bg-slate-800 text-sm px-3 py-2.5 rounded-xl border border-slate-700 min-h-[48px]">
               <option>weekday</option><option>weekend</option><option>holiday</option>
             </select>
           </div>
         </div>
-        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-          <input title="Input field" aria-label="Input field" id="inp-f2cdee" type="checkbox" checked={avoidCrowds} onChange={e => setAvoidCrowds(e.target.checked)} className="accent-orange-500" />
+        <label className="flex items-center gap-3 text-sm text-slate-300 cursor-pointer min-h-[44px]">
+          <input title="Input field" aria-label="Input field" id="inp-f2cdee" type="checkbox" checked={avoidCrowds} onChange={e => setAvoidCrowds(e.target.checked)} className="w-5 h-5 accent-orange-500 rounded" />
           Avoid Crowds (CO1 Rule)
         </label>
         <button onClick={runHybrid}
-          className="w-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold py-2.5 rounded transition-colors">
+          className="w-full bg-orange-600 hover:bg-orange-500 text-white text-base font-bold py-3.5 rounded-xl transition-colors min-h-[52px]">
           ⚡ Run Full Hybrid Pipeline
         </button>
       </div>
@@ -107,12 +107,12 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
       {result && (
         <div className="space-y-3">
           
-          <div className="text-xs font-semibold text-slate-300">Pipeline Execution</div>
-          <div className="space-y-1">
+          <div className="text-sm font-semibold text-slate-300">Pipeline Execution</div>
+          <div className="space-y-2">
             {result.pipeline_trace?.map((entry, i) => (
-              <div key={i} className="flex items-center gap-2 text-[10px]">
-                <span className="text-slate-500 w-14 text-right">{entry.elapsed_ms}ms</span>
-                <div className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+              <div key={i} className="flex items-center gap-3 text-sm">
+                <span className="text-slate-500 w-14 text-right tabular-nums">{entry.elapsed_ms}ms</span>
+                <div className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" />
                 <span className={STAGES.find(s => s.key === entry.stage)?.color || 'text-slate-400'}>
                   {entry.stage}
                 </span>
@@ -120,11 +120,11 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
             ))}
           </div>
 
-          <div className="text-xs font-semibold text-slate-300">Stage Details</div>
-          <div className="flex flex-wrap gap-1">
+          <div className="text-sm font-semibold text-slate-300">Stage Details</div>
+          <div className="flex flex-wrap gap-2">
             {STAGES.map(s => (
-              <button key={s.key} onClick={() => setActiveStage(activeStage === s.key ? null : s.key)}
-                className={`text-[10px] px-2 py-0.5 rounded border transition-colors
+              <button key={s.key} onClick={() => setActiveStage(activeStage === s.key ? null : s.activeStage)}
+                className={`text-sm px-3 py-2 rounded-xl border transition-colors min-h-[44px]
                   ${activeStage === s.key ? 'border-orange-500 bg-orange-950' : 'border-slate-700 hover:border-slate-500'}`}>
                 <span className={s.color}>{s.label.split('—')[0]}</span>
               </button>
@@ -132,7 +132,7 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
           </div>
 
           {activeStage === 'co1_setup' && result.co1_setup && (
-            <div className="bg-slate-800 rounded p-2 text-[10px] text-slate-300 space-y-1">
+            <div className="bg-slate-800 rounded-xl p-3 text-sm text-slate-300 space-y-1">
               <div className="font-semibold">PEAS Actuators: {result.co1_setup.peas?.actuators?.join(' · ')}</div>
               <div>Environment: {result.co1_setup.environment_type?.observability} | {result.co1_setup.environment_type?.determinism}</div>
               <div>Rules fired: {result.co1_setup.rules_fired?.join(', ') || 'None'}</div>
@@ -143,7 +143,7 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
           )}
 
           {activeStage === 'co2_search' && result.co2_search && (
-            <div className="bg-slate-800 rounded p-2 text-[10px] text-slate-300 space-y-1">
+            <div className="bg-slate-800 rounded-xl p-3 text-sm text-slate-300 space-y-1">
               <div>Candidate paths found: {result.co2_search.candidate_paths?.length}</div>
               {result.co2_search.candidate_paths?.map((p, i) => (
                 <div key={i} className="text-blue-300">
@@ -154,7 +154,7 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
           )}
 
           {activeStage === 'co3_csp' && result.co3_csp?.csp_result && (
-            <div className="bg-slate-800 rounded p-2 text-[10px] text-slate-300 space-y-1">
+            <div className="bg-slate-800 rounded-xl p-3 text-sm text-slate-300 space-y-1">
               <div>CSP: {result.co3_csp.csp_result.success ? '✅ Schedule found' : '❌ ' + result.co3_csp.csp_result.failure_reason}</div>
               {result.co3_csp.csp_result.success && Object.entries(result.co3_csp.csp_result.schedule || {}).map(([id, s]) => (
                 <div key={id} className="text-green-300">[{s.slot}] {s.name}</div>
@@ -163,7 +163,7 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
           )}
 
           {activeStage === 'co5_probabilistic' && result.co5_probabilistic && (
-            <div className="bg-slate-800 rounded p-2 text-[10px] text-slate-300 space-y-1">
+            <div className="bg-slate-800 rounded-xl p-3 text-sm text-slate-300 space-y-1">
               <div>P(satisfaction=good): <span className="text-purple-300">
                 {result.co5_probabilistic.satisfaction_inference?.['P(satisfaction=good)']}
               </span></div>
@@ -175,7 +175,7 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
           )}
 
           {activeStage === 'co4_decision' && result.co4_decision && (
-            <div className="bg-slate-800 rounded p-2 text-[10px] text-slate-300 space-y-1">
+            <div className="bg-slate-800 rounded-xl p-3 text-sm text-slate-300 space-y-1">
               {result.co4_decision.scored_routes?.map((r, i) => (
                 <div key={i} className={i === 0 ? 'text-yellow-300' : 'text-slate-400'}>
                   {i === 0 ? '🏆 ' : `#${i+1} `}
@@ -188,7 +188,7 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
           )}
 
           {activeStage === 'co6_hybrid' && result.co6_hybrid && (
-            <div className="bg-slate-800 rounded p-2 text-[10px] space-y-1">
+            <div className="bg-slate-800 rounded-xl p-3 text-sm space-y-1">
               {result.co6_hybrid.bias_analysis?.map((b, i) => (
                 <div key={i} className={`${b.severity === 'high' ? 'text-red-300' : b.severity === 'medium' ? 'text-orange-300' : 'text-yellow-300'}`}>
                   ⚠ [{b.severity.toUpperCase()}] {b.type}: {b.description.slice(0, 100)}...
@@ -198,18 +198,18 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
           )}
 
           {rec && (
-            <div className="border border-orange-800 bg-orange-950 rounded p-3 space-y-2">
-              <div className="text-xs font-bold text-orange-300">🏁 Final Recommendation</div>
+            <div className="border border-orange-800 bg-orange-950 rounded-xl p-4 space-y-2">
+              <div className="text-sm font-bold text-orange-300">🏁 Final Recommendation</div>
               {rec.explanation?.map((line, i) => (
-                <div key={i} className={`text-[10px] ${line.startsWith('  •') ? 'text-slate-400 pl-2' : 'text-slate-200'}`}>
+                <div key={i} className={`text-sm ${line.startsWith('  •') ? 'text-slate-400 pl-3' : 'text-slate-200'}`}>
                   {line}
                 </div>
               ))}
               {Object.keys(schedule).length > 0 && (
-                <div className="mt-2 space-y-0.5">
-                  <div className="text-[10px] font-semibold text-orange-300">📅 CSP Schedule:</div>
+                <div className="mt-3 space-y-1">
+                  <div className="text-sm font-semibold text-orange-300">📅 CSP Schedule:</div>
                   {Object.entries(schedule).map(([id, s]) => (
-                    <div key={id} className="text-[10px] text-slate-300 flex justify-between">
+                    <div key={id} className="text-sm text-slate-300 flex justify-between">
                       <span>[{s.slot}] {s.name}</span>
                       <span className="text-slate-500">₹{s.entry_cost || 0} · {s.duration_min || 0} min</span>
                     </div>
@@ -221,7 +221,7 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
                     const travelTime = Math.max(0, (route.total_time_min || 0) - durationSum);
                     if (transportCost > 0 || travelTime > 0) {
                       return (
-                        <div className="text-[10px] text-slate-300 flex justify-between border-t border-slate-800 pt-0.5 font-medium">
+                        <div className="text-sm text-slate-300 flex justify-between border-t border-slate-800 pt-2 font-medium">
                           <span>🚗 Transport / Travel</span>
                           <span className="text-slate-500">₹{transportCost.toFixed(0)} · {travelTime.toFixed(0)} min</span>
                         </div>
@@ -232,18 +232,18 @@ export default function HybridPanel({ attractions, startId, goalIds, onResult, s
                 </div>
               )}
               {route && (
-                <div className="flex gap-2 pt-1 border-t border-slate-800">
-                  <div className="bg-slate-900 rounded p-1 text-[9px] text-center flex-1">
-                    <span className="text-slate-500 block">Distance</span>
-                    <span className="font-bold text-slate-300">{route.total_distance_km?.toFixed(2)} km</span>
+                <div className="flex gap-2 pt-2 border-t border-slate-800">
+                  <div className="bg-slate-900 rounded-xl p-2 text-xs text-center flex-1">
+                    <span className="text-slate-500 block text-[10px]">Distance</span>
+                    <span className="font-bold text-slate-300 text-sm">{route.total_distance_km?.toFixed(2)} km</span>
                   </div>
-                  <div className="bg-slate-900 rounded p-1 text-[9px] text-center flex-1">
-                    <span className="text-slate-500 block">Total Cost</span>
-                    <span className="font-bold text-slate-300">₹{route.total_cost?.toFixed(0)}</span>
+                  <div className="bg-slate-900 rounded-xl p-2 text-xs text-center flex-1">
+                    <span className="text-slate-500 block text-[10px]">Total Cost</span>
+                    <span className="font-bold text-slate-300 text-sm">₹{route.total_cost?.toFixed(0)}</span>
                   </div>
-                  <div className="bg-slate-900 rounded p-1 text-[9px] text-center flex-1">
-                    <span className="text-slate-500 block">Total Time</span>
-                    <span className="font-bold text-slate-300">{route.total_time_min?.toFixed(0)} min</span>
+                  <div className="bg-slate-900 rounded-xl p-2 text-xs text-center flex-1">
+                    <span className="text-slate-500 block text-[10px]">Total Time</span>
+                    <span className="font-bold text-slate-300 text-sm">{route.total_time_min?.toFixed(0)} min</span>
                   </div>
                 </div>
               )}
