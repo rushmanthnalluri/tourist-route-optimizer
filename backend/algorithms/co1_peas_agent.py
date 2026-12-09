@@ -4,11 +4,16 @@ from dataclasses import dataclass, field
 from typing import List, Dict, Any, Callable, Tuple
 from enum import Enum, auto
 
+from backend.data.city_context import get_context
 from backend.data.hyderabad_attractions import (
     ATTRACTION_MAP,
     GRAPH,
 )
 from backend.models.state import TouristState, TouristProblem
+
+
+def _resolve(ctx):
+    return ctx if ctx is not None else get_context("hyderabad")
 
 
 @dataclass
@@ -159,9 +164,10 @@ TOURIST_ENV = EnvironmentClassification(
 
 
 class KnowledgeBase:
-    def __init__(self):
-        self.graph: Dict[int, List[Tuple[int, float, float, float]]] = GRAPH
-        self.attractions: Dict[int, Any] = ATTRACTION_MAP
+    def __init__(self, ctx=None):
+        self.ctx = _resolve(ctx)
+        self.graph: Dict[int, List[Tuple[int, float, float, float]]] = self.ctx.graph
+        self.attractions: Dict[int, Any] = self.ctx.attraction_map
 
         self.rules: List[
             Tuple[str, Callable[[TouristState, TouristProblem], bool], str]
@@ -244,11 +250,12 @@ class KnowledgeBase:
 class TouristAgent:
     def __init__(self, problem: TouristProblem):
         self.problem = problem
-        self.kb = KnowledgeBase()
+        self.ctx = _resolve(getattr(problem, "ctx", None))
+        self.kb = KnowledgeBase(self.ctx)
         self.trace: List[Dict[str, Any]] = []
 
     def perceive(self, state: TouristState) -> Dict[str, Any]:
-        attr = ATTRACTION_MAP.get(state.current_id)
+        attr = self.ctx.attraction_map.get(state.current_id)
         return {
             "location": state.current_id,
             "location_name": attr.name if attr else "Unknown",

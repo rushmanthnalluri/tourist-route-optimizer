@@ -1,3 +1,4 @@
+from typing import Dict, List
 from pydantic import BaseModel, field_validator, ValidationInfo
 
 
@@ -13,6 +14,13 @@ class AttractionModel(BaseModel):
     opening_time: int
     closing_time: int
     description: str
+    crowd_probs: Dict[str, float] = {}
+    weather_sensitivity: float = 0.3
+    state: str = ""
+    city: str = ""
+    area: str = ""
+    tags: List[str] = []
+    popularity: float = 0.0
 
     @field_validator("closing_time")
     @classmethod

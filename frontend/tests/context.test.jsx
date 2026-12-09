@@ -9,6 +9,8 @@ vi.mock('../src/utils/api.js', () => ({
   api: {
     getAttractions: vi.fn(),
     getGraph: vi.fn(),
+    getCities: vi.fn().mockResolvedValue([]),
+    getStates: vi.fn().mockResolvedValue([]),
   }
 }));
 
@@ -87,7 +89,7 @@ describe('AppContext', () => {
     api.getAttractions.mockResolvedValue([{ id: 1, name: 'A', lat: 0, lng: 0 }]);
     api.getGraph.mockResolvedValue({ nodes: [1] });
     
-    localStorage.setItem('hydai-custom-places', JSON.stringify([{ id: 999, name: 'Old', lat: 0, lng: 0 }]));
+    localStorage.setItem('yatraai-custom-places', JSON.stringify([{ id: 999, name: 'Old', lat: 0, lng: 0 }]));
 
     await act(async () => {
       render(
@@ -137,7 +139,7 @@ describe('AppContext', () => {
   it('handles bad local storage', async () => {
     api.getAttractions.mockResolvedValue([]);
     api.getGraph.mockResolvedValue({});
-    localStorage.setItem('hydai-custom-places', '{bad}');
+    localStorage.setItem('yatraai-custom-places', '{bad}');
     await act(async () => {
       render(
         <AppProvider>
@@ -151,7 +153,7 @@ describe('AppContext', () => {
   it('handles non-array local storage', async () => {
     api.getAttractions.mockResolvedValue([]);
     api.getGraph.mockResolvedValue({});
-    localStorage.setItem('hydai-custom-places', JSON.stringify({ id: 1000, name: 'Bad shape' }));
+    localStorage.setItem('yatraai-custom-places', JSON.stringify({ id: 1000, name: 'Bad shape' }));
     await act(async () => {
       render(
         <AppProvider>
@@ -160,5 +162,27 @@ describe('AppContext', () => {
       );
     });
     expect(screen.getByTestId('attractions-len').textContent).toBe('0');
+  });
+
+  it('migrates custom places from the legacy hydai storage key', async () => {
+    api.getAttractions.mockResolvedValue([]);
+    api.getGraph.mockResolvedValue({});
+    localStorage.setItem('hydai-custom-places', JSON.stringify([{ id: 1000, name: 'Legacy', lat: 1, lng: 2 }]));
+
+    await act(async () => {
+      render(
+        <AppProvider>
+          <TestComponent />
+        </AppProvider>
+      );
+    });
+
+    // Legacy place was picked up from the old key...
+    expect(screen.getByTestId('attractions-len').textContent).toBe('1');
+    // ...moved to the new key...
+    const migrated = JSON.parse(localStorage.getItem('yatraai-custom-places') || '[]');
+    expect(migrated).toEqual([expect.objectContaining({ id: 1000, name: 'Legacy' })]);
+    // ...and the old key was removed.
+    expect(localStorage.getItem('hydai-custom-places')).toBeNull();
   });
 });

@@ -12,6 +12,7 @@ import time
 import heapq
 from collections import deque
 from typing import List, Dict, Tuple, Optional, Any, Set
+from backend.data.city_context import get_context
 from backend.data.hyderabad_attractions import (
     ATTRACTION_MAP,
     get_neighbors,
@@ -34,6 +35,13 @@ def trace_append(trace: List[Dict], entry: Dict) -> None:
 COST_MODES = ("distance", "cost", "time")
 
 
+def _resolve(ctx):
+    return ctx if ctx is not None else get_context("hyderabad")
+
+
+def _problem_ctx(problem: TouristProblem):
+    return _resolve(getattr(problem, "ctx", None))
+
 
 def edge_cost(nbr: Tuple[int, float, float, float], mode: str) -> float:
     _, road_km, time_min, cost_inr = nbr
@@ -45,8 +53,8 @@ def edge_cost(nbr: Tuple[int, float, float, float], mode: str) -> float:
         return time_min
 
 
-def visit_cost(attr_id: int, mode: str) -> float:
-    attr = ATTRACTION_MAP.get(attr_id)
+def visit_cost(attr_id: int, mode: str, ctx=None) -> float:
+    attr = _resolve(ctx).attraction_map.get(attr_id)
     if attr is None:
         return 0.0
     if mode == "cost":
@@ -56,7 +64,8 @@ def visit_cost(attr_id: int, mode: str) -> float:
     return 0.0
 
 
-def compute_mst_dist(current_id: int, unvisited_goals: List[int]) -> float:
+def compute_mst_dist(current_id: int, unvisited_goals: List[int], ctx=None) -> float:
+    context = _resolve(ctx)
     nodes = [current_id] + unvisited_goals
     n = len(nodes)
     if n <= 1:
@@ -74,7 +83,7 @@ def compute_mst_dist(current_id: int, unvisited_goals: List[int]) -> float:
         total_mst += min_dist[u]
         for v in range(n):
             if not in_mst[v]:
-                d = straight_line_distance(nodes[u], nodes[v])
+                d = context.straight_line_distance(nodes[u], nodes[v])
                 if d < min_dist[v]:
                     min_dist[v] = d
     return total_mst
@@ -85,7 +94,8 @@ def heuristic(state: TouristState, problem: TouristProblem, mode: str) -> float:
     if not unvisited_goals:
         return 0.0
 
-    max_dist = max(straight_line_distance(state.current_id, g) for g in unvisited_goals)
+    ctx = _problem_ctx(problem)
+    max_dist = max(ctx.straight_line_distance(state.current_id, g) for g in unvisited_goals)
 
     if mode == "distance":
         return max_dist
@@ -100,7 +110,7 @@ def ida_heuristic(state: TouristState, problem: TouristProblem, mode: str) -> fl
     if not unvisited_goals:
         return 0.0
 
-    mst_dist = compute_mst_dist(state.current_id, unvisited_goals)
+    mst_dist = compute_mst_dist(state.current_id, unvisited_goals, _problem_ctx(problem))
 
     if mode == "distance":
         return mst_dist
@@ -114,7 +124,8 @@ def greedy_heuristic(state: TouristState, problem: TouristProblem, mode: str) ->
     if not unvisited_goals:
         return 0.0
     
-    min_dist = min(straight_line_distance(state.current_id, g) for g in unvisited_goals)
+    ctx = _problem_ctx(problem)
+    min_dist = min(ctx.straight_line_distance(state.current_id, g) for g in unvisited_goals)
     
     # Strongly prefer states that have visited MORE goals
     penalty = len(unvisited_goals) * 10000.0
@@ -130,15 +141,16 @@ def greedy_heuristic(state: TouristState, problem: TouristProblem, mode: str) ->
 def expand(node: SearchNode, problem: TouristProblem, mode: str, h_fn=heuristic) -> List[SearchNode]:
     successors: List[SearchNode] = []
     state = node.state
-    attr = ATTRACTION_MAP.get(state.current_id)
+    ctx = _problem_ctx(problem)
+    attr = ctx.attraction_map.get(state.current_id)
     if attr is None:
         return successors
 
-    for nbr_id, road_km, time_min, cost_inr in get_neighbors(state.current_id):
+    for nbr_id, road_km, time_min, cost_inr in ctx.get_neighbors(state.current_id):
         if nbr_id in state.visited:
             continue
 
-        nbr_attr = ATTRACTION_MAP.get(nbr_id)
+        nbr_attr = ctx.attraction_map.get(nbr_id)
         if nbr_attr is None:
             continue
 
@@ -190,7 +202,7 @@ def expand(node: SearchNode, problem: TouristProblem, mode: str, h_fn=heuristic)
             else:
                 return time_min + wait_time_min
 
-        step_g = get_edge_cost(mode) + visit_cost(nbr_id, mode)
+        step_g = get_edge_cost(mode) + visit_cost(nbr_id, mode, ctx)
         new_g = node.path_cost + step_g
         h = h_fn(new_state, problem, mode)
 
@@ -216,8 +228,9 @@ def make_trace_entry(
     h: float,
     frontier_size: int,
     extra: Optional[Dict] = None,
+    ctx: Any = None,
 ) -> Dict[str, Any]:
-    attr = ATTRACTION_MAP.get(node_id)
+    attr = _resolve(ctx).attraction_map.get(node_id)
     entry: Dict[str, Any] = {
         "step": step,
         "algorithm": algorithm,
@@ -292,6 +305,7 @@ def build_result(
 def bfs(problem: TouristProblem, mode: str = "distance") -> SearchResult:
     start_ns = time.perf_counter_ns()
     trace: List[Dict] = []
+    ctx = _problem_ctx(problem)
     root = SearchNode(
         state=problem.initial_state(),
         parent=None,
@@ -308,7 +322,7 @@ def bfs(problem: TouristProblem, mode: str = "distance") -> SearchResult:
 
     trace_append(trace, 
         make_trace_entry(
-            step, "BFS", "INIT", root.state.current_id, 0, root.heuristic, 1
+            step, "BFS", "INIT", root.state.current_id, 0, root.heuristic, 1, ctx=ctx
         )
     )
 
@@ -332,6 +346,7 @@ def bfs(problem: TouristProblem, mode: str = "distance") -> SearchResult:
                 node.heuristic,
                 len(frontier),
                 {"depth": node.depth, "visited": list(node.state.visited)},
+                ctx=ctx,
             )
         )
 
@@ -361,6 +376,7 @@ def bfs(problem: TouristProblem, mode: str = "distance") -> SearchResult:
                         child.path_cost,
                         child.heuristic,
                         len(frontier),
+                        ctx=ctx,
                     )
                 )
 
@@ -387,6 +403,7 @@ def dfs(
 
     start_ns = time.perf_counter_ns()
     trace: List[Dict] = []
+    ctx = _problem_ctx(problem)
     root = SearchNode(
         state=problem.initial_state(),
         parent=None,
@@ -403,7 +420,7 @@ def dfs(
 
     trace_append(trace, 
         make_trace_entry(
-            step, "DFS", "INIT", root.state.current_id, 0, root.heuristic, 1
+            step, "DFS", "INIT", root.state.current_id, 0, root.heuristic, 1, ctx=ctx
         )
     )
 
@@ -428,6 +445,7 @@ def dfs(
                     node.path_cost,
                     node.heuristic,
                     len(frontier),
+                    ctx=ctx,
                 )
             )
             continue
@@ -445,6 +463,7 @@ def dfs(
                 node.heuristic,
                 len(frontier),
                 {"depth": node.depth, "visited": list(node.state.visited)},
+                ctx=ctx,
             )
         )
 
@@ -480,6 +499,7 @@ def dfs(
 def ucs(problem: TouristProblem, mode: str = "cost") -> SearchResult:
     start_ns = time.perf_counter_ns()
     trace: List[Dict] = []
+    ctx = _problem_ctx(problem)
     init_state = problem.initial_state()
     root = SearchNode(state=init_state, parent=None, action=None, path_cost=0)
 
@@ -491,7 +511,7 @@ def ucs(problem: TouristProblem, mode: str = "cost") -> SearchResult:
     peak_frontier = 1
     step = 0
 
-    trace_append(trace, make_trace_entry(step, "UCS", "INIT", root.state.current_id, 0, 0, 1))
+    trace_append(trace, make_trace_entry(step, "UCS", "INIT", root.state.current_id, 0, 0, 1, ctx=ctx))
 
     while heap:
         peak_frontier = max(peak_frontier, len(heap))
@@ -522,6 +542,7 @@ def ucs(problem: TouristProblem, mode: str = "cost") -> SearchResult:
                     "visited": list(node.state.visited),
                     "g": round(g, 2),
                 },
+                ctx=ctx,
             )
         )
 
@@ -551,6 +572,7 @@ def ucs(problem: TouristProblem, mode: str = "cost") -> SearchResult:
                         child.path_cost,
                         0,
                         len(heap),
+                        ctx=ctx,
                     )
                 )
 
@@ -569,6 +591,7 @@ def ucs(problem: TouristProblem, mode: str = "cost") -> SearchResult:
 def greedy(problem: TouristProblem, mode: str = "distance") -> SearchResult:
     start_ns = time.perf_counter_ns()
     trace: List[Dict] = []
+    ctx = _problem_ctx(problem)
     init_state = problem.initial_state()
     h0 = greedy_heuristic(init_state, problem, mode)
     root = SearchNode(
@@ -584,7 +607,7 @@ def greedy(problem: TouristProblem, mode: str = "distance") -> SearchResult:
     step = 0
 
     trace_append(trace, 
-        make_trace_entry(step, "Greedy", "INIT", root.state.current_id, 0, h0, 1)
+        make_trace_entry(step, "Greedy", "INIT", root.state.current_id, 0, h0, 1, ctx=ctx)
     )
 
     while heap:
@@ -611,6 +634,7 @@ def greedy(problem: TouristProblem, mode: str = "distance") -> SearchResult:
                 node.heuristic,
                 len(heap),
                 {"depth": node.depth, "visited": list(node.state.visited)},
+                ctx=ctx,
             )
         )
 
@@ -648,6 +672,7 @@ def greedy(problem: TouristProblem, mode: str = "distance") -> SearchResult:
 def astar(problem: TouristProblem, mode: str = "distance") -> SearchResult:
     start_ns = time.perf_counter_ns()
     trace: List[Dict] = []
+    ctx = _problem_ctx(problem)
     init_state = problem.initial_state()
     h0 = heuristic(init_state, problem, mode)
     root = SearchNode(
@@ -662,7 +687,7 @@ def astar(problem: TouristProblem, mode: str = "distance") -> SearchResult:
     peak_frontier = 1
     step = 0
 
-    trace_append(trace, make_trace_entry(step, "A*", "INIT", root.state.current_id, 0, h0, 1))
+    trace_append(trace, make_trace_entry(step, "A*", "INIT", root.state.current_id, 0, h0, 1, ctx=ctx))
 
     while heap:
         peak_frontier = max(peak_frontier, len(heap))
@@ -693,6 +718,7 @@ def astar(problem: TouristProblem, mode: str = "distance") -> SearchResult:
                     "visited": list(node.state.visited),
                     "heuristic_note": f"h={node.heuristic:.2f} (admissible: SL-dist to nearest goal)",
                 },
+                ctx=ctx,
             )
         )
 
@@ -723,6 +749,7 @@ def astar(problem: TouristProblem, mode: str = "distance") -> SearchResult:
                         child.heuristic,
                         len(heap),
                         {"f": round(child.f, 3)},
+                        ctx=ctx,
                     )
                 )
 
@@ -746,6 +773,7 @@ def _ida_search(
     trace: List[Dict],
     counts: Dict[str, int],
     iteration_closed: Dict[TouristState, float],
+    ctx=None,
 ) -> Tuple[Optional[SearchNode], float]:
     f = node.f
     if f > bound:
@@ -772,6 +800,7 @@ def _ida_search(
             node.heuristic,
             0,
             {"bound": round(bound, 2), "f": round(f, 2)},
+            ctx=ctx,
         )
     )
     counts["step"] += 1
@@ -780,7 +809,7 @@ def _ida_search(
     children.sort(key=lambda c: c.f)
     for child in children:
         counts["generated"] += 1
-        result, t = _ida_search(child, bound, problem, mode, trace, counts, iteration_closed)
+        result, t = _ida_search(child, bound, problem, mode, trace, counts, iteration_closed, ctx=ctx)
         if result is not None:
             return result, bound
         minimum = min(minimum, t)
@@ -793,6 +822,7 @@ def idastar(
 ) -> SearchResult:
     start_ns = time.perf_counter_ns()
     trace: List[Dict] = []
+    ctx = _problem_ctx(problem)
     init_state = problem.initial_state()
     h0 = ida_heuristic(init_state, problem, mode)
     root = SearchNode(
@@ -813,6 +843,7 @@ def idastar(
             h0,
             0,
             {"initial_bound": round(bound, 2)},
+            ctx=ctx,
         )
     )
 
@@ -827,7 +858,7 @@ def idastar(
             }
         )
         iteration_closed: Dict[TouristState, float] = {}
-        result, new_bound = _ida_search(root, bound, problem, mode, trace, counts, iteration_closed)
+        result, new_bound = _ida_search(root, bound, problem, mode, trace, counts, iteration_closed, ctx=ctx)
         if result is not None:
             return build_result(
                 "IDA*",

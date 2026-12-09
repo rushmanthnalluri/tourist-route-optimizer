@@ -16,15 +16,17 @@ from backend.algorithms.co1_peas_agent import (
     TouristAgent,
 )
 from backend.models.state import TouristProblem, SearchResult
-from backend.data.hyderabad_attractions import (
-    ATTRACTION_MAP,
-)
+from backend.data.city_context import CityContext, get_context
 import sys
 import os
 import time
 from typing import List, Dict, Any, Optional
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _resolve(ctx: Optional[CityContext]) -> CityContext:
+    return ctx if ctx is not None else get_context("hyderabad")
 
 
 class HybridTouristPlanner:
@@ -40,7 +42,9 @@ class HybridTouristPlanner:
         weather: str = "sunny",
         day_type: str = "weekday",
         cost_mode: str = "distance",
+        ctx: Optional[CityContext] = None,
     ):
+        self.ctx = _resolve(ctx)
         self.problem = TouristProblem(
             start_id=start_id,
             goal_ids=goal_ids,
@@ -50,6 +54,7 @@ class HybridTouristPlanner:
             start_hour=start_hour,
             preferred_categories=preferred_categories or [],
             avoid_crowds=avoid_crowds,
+            ctx=self.ctx,
         )
         self.weather = weather
         self.day_type = day_type
@@ -63,6 +68,7 @@ class HybridTouristPlanner:
             preferred_categories=preferred_categories,
             budget_inr=budget_inr,
             max_time_min=max_time_min,
+            ctx=self.ctx,
         )
 
         self.pipeline_trace: List[Dict[str, Any]] = []
@@ -89,15 +95,15 @@ class HybridTouristPlanner:
             "problem": {
                 "start_id": self.problem.start_id,
                 "start_name": (
-                    ATTRACTION_MAP[self.problem.start_id].name
-                    if self.problem.start_id in ATTRACTION_MAP
+                    self.ctx.attraction_map[self.problem.start_id].name
+                    if self.problem.start_id in self.ctx.attraction_map
                     else ""
                 ),
                 "goal_ids": self.problem.goal_ids,
                 "goal_names": [
-                    ATTRACTION_MAP[g].name
+                    self.ctx.attraction_map[g].name
                     for g in self.problem.goal_ids
-                    if g in ATTRACTION_MAP
+                    if g in self.ctx.attraction_map
                 ],
                 "budget_inr": self.problem.budget_inr,
                 "max_time_min": self.problem.max_time_min,
@@ -130,9 +136,9 @@ class HybridTouristPlanner:
                         "algorithm": name,
                         "path": res.path,
                         "path_names": [
-                            ATTRACTION_MAP[p].name
+                            self.ctx.attraction_map[p].name
                             for p in res.path
-                            if p in ATTRACTION_MAP
+                            if p in self.ctx.attraction_map
                         ],
                         "total_cost": res.total_cost,
                         "total_time_min": res.total_time_min,
@@ -208,7 +214,8 @@ class HybridTouristPlanner:
         must_morning = [
             aid
             for aid in selected_path
-            if aid in ATTRACTION_MAP and ATTRACTION_MAP[aid].category == "religious"
+            if aid in self.ctx.attraction_map
+            and self.ctx.attraction_map[aid].category == "religious"
         ]
 
         csp = TouristCSP(
@@ -217,6 +224,7 @@ class HybridTouristPlanner:
             max_time_min=self.problem.max_time_min,
             preferred_categories=self.preferred_categories,
             must_morning=must_morning,
+            ctx=self.ctx,
         )
 
         csp_result = csp.solve(
@@ -224,7 +232,10 @@ class HybridTouristPlanner:
         )
 
         mc_result = min_conflicts(
-            selected_path, self.problem.budget_inr, self.problem.max_time_min
+            selected_path,
+            self.problem.budget_inr,
+            self.problem.max_time_min,
+            ctx=self.ctx,
         )
 
         result = {
@@ -232,7 +243,9 @@ class HybridTouristPlanner:
             "min_conflicts_result": mc_result,
             "variables": selected_path,
             "variable_names": [
-                ATTRACTION_MAP[a].name for a in selected_path if a in ATTRACTION_MAP
+                self.ctx.attraction_map[a].name
+                for a in selected_path
+                if a in self.ctx.attraction_map
             ],
         }
         self._log(
@@ -265,11 +278,11 @@ class HybridTouristPlanner:
         attraction_assessments = []
         for path in paths[:2]:
             for aid in path.get("path", []):
-                if aid in seen_aids or aid not in ATTRACTION_MAP:
+                if aid in seen_aids or aid not in self.ctx.attraction_map:
                     continue
                 seen_aids.add(aid)
                 crowd_update = bayes_update_crowd(
-                    time_slot, self.day_type, self.weather, aid
+                    time_slot, self.day_type, self.weather, aid, ctx=self.ctx
                 )
                 attraction_assessments.append(crowd_update)
                 if len(attraction_assessments) >= 8:
@@ -368,45 +381,89 @@ class HybridTouristPlanner:
         search_result: Dict[str, Any],
         decision_result: Dict[str, Any],
     ) -> Dict[str, Any]:
+        if self.ctx.info.key == "hyderabad":
+            heuristic_bias_desc = (
+                "Straight-line heuristic may underestimate actual road distances "
+                "in congested areas (e.g., Old City near Charminar). "
+                "This biases A* toward geographically close but traffic-heavy routes."
+            )
+            uncertainty_desc = (
+                "Crowd CPTs are hand-crafted priors from historical patterns. "
+                "During festivals (Bonalu, Bathukamma, Eid), crowd levels spike "
+                "far beyond model predictions, causing overconfident low-crowd estimates."
+            )
+            budget_fairness_desc = (
+                "High-budget tourists see Ramoji Film City (Rs1500) as attractive; "
+                "the utility function may systematically favour premium venues, "
+                "creating a filter bubble that excludes culturally rich free sites."
+            )
+            category_pref_desc = (
+                "Preference score heavily rewards matching categories, causing "
+                "over-specialised itineraries (all-historical, all-nature) that miss "
+                "diverse Hyderabadi culture."
+            )
+        else:
+            city = self.ctx.info.name
+            areas = sorted({a.area for a in self.ctx.attractions if a.area})
+            if areas:
+                area_example = f"in congested areas (e.g., {areas[0]} in {city}). "
+            else:
+                area_example = f"in congested parts of {city}. "
+            heuristic_bias_desc = (
+                "Straight-line heuristic may underestimate actual road distances "
+                f"{area_example}"
+                "This biases A* toward geographically close but traffic-heavy routes."
+            )
+            uncertainty_desc = (
+                "Crowd CPTs are hand-crafted priors from historical patterns. "
+                f"During major festivals and holiday seasons in {city}, crowd levels "
+                "spike far beyond model predictions, causing overconfident "
+                "low-crowd estimates."
+            )
+            premium = max(
+                self.ctx.attractions, key=lambda a: a.entry_cost, default=None
+            )
+            if premium is not None:
+                premium_example = (
+                    f"High-budget tourists see {premium.name} "
+                    f"(Rs{premium.entry_cost:.0f}) as attractive; "
+                )
+            else:
+                premium_example = ""
+            budget_fairness_desc = (
+                f"{premium_example}"
+                "the utility function may systematically favour premium venues, "
+                "creating a filter bubble that excludes culturally rich free sites."
+            )
+            category_pref_desc = (
+                "Preference score heavily rewards matching categories, causing "
+                "over-specialised itineraries (all-historical, all-nature) that miss "
+                f"the diverse culture of {city}."
+            )
+
         ethics: Dict[str, Any] = {
             "bias_analysis": [
                 {
                     "type": "Heuristic Bias",
-                    "description": (
-                        "Straight-line heuristic may underestimate actual road distances "
-                        "in congested areas (e.g., Old City near Charminar). "
-                        "This biases A* toward geographically close but traffic-heavy routes."
-                    ),
+                    "description": heuristic_bias_desc,
                     "mitigation": "Use real-time traffic-weighted heuristic (e.g., from maps API).",
                     "severity": "medium",
                 },
                 {
                     "type": "Uncertainty Miscalibration",
-                    "description": (
-                        "Crowd CPTs are hand-crafted priors from historical patterns. "
-                        "During festivals (Bonalu, Bathukamma, Eid), crowd levels spike "
-                        "far beyond model predictions, causing overconfident low-crowd estimates."
-                    ),
+                    "description": uncertainty_desc,
                     "mitigation": "Incorporate real-time crowd data and Bayesian updating from live sensors.",
                     "severity": "high",
                 },
                 {
                     "type": "Budget Fairness",
-                    "description": (
-                        "High-budget tourists see Ramoji Film City (Rs1500) as attractive; "
-                        "the utility function may systematically favour premium venues, "
-                        "creating a filter bubble that excludes culturally rich free sites."
-                    ),
+                    "description": budget_fairness_desc,
                     "mitigation": "Add diversity constraint: at least N free/low-cost attractions in every plan.",
                     "severity": "low",
                 },
                 {
                     "type": "Category Preference Amplification",
-                    "description": (
-                        "Preference score heavily rewards matching categories, causing "
-                        "over-specialised itineraries (all-historical, all-nature) that miss "
-                        "diverse Hyderabadi culture."
-                    ),
+                    "description": category_pref_desc,
                     "mitigation": "Add diversity bonus to utility for category spread.",
                     "severity": "low",
                 },

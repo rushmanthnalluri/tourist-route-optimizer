@@ -3,11 +3,25 @@ import { AppContext } from './AppContext'
 import { api } from '../utils/api'
 import { nearestAttractionId } from '../utils/geo'
 
-const CUSTOM_STORAGE_KEY = 'hydai-custom-places'
+const CUSTOM_STORAGE_KEY = 'yatraai-custom-places'
+const LEGACY_STORAGE_KEY = 'hydai-custom-places'
 const CUSTOM_ID_START = 1000
+
+function migrateCustomPlaces() {
+  try {
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY)
+    if (legacy !== null) {
+      localStorage.setItem(CUSTOM_STORAGE_KEY, legacy)
+      localStorage.removeItem(LEGACY_STORAGE_KEY)
+    }
+  } catch {
+    // Storage can fail in private mode or when the quota is exhausted.
+  }
+}
 
 function loadCustomPlaces() {
   try {
+    migrateCustomPlaces()
     const raw = localStorage.getItem(CUSTOM_STORAGE_KEY)
     const parsed = raw ? JSON.parse(raw) : []
     return Array.isArray(parsed) ? parsed : []
@@ -37,6 +51,10 @@ export function AppProvider({ children }) {
   const [backendOk, setBackendOk]                   = useState(null)
   const [liveEnv, setLiveEnv]                       = useState(null)
   const [mapPickActive, setMapPickActive]           = useState(false)
+  const [cities, setCities]                         = useState([])
+  const [states, setStates]                         = useState([])
+  const [selectedCity, setSelectedCityState]        = useState('hyderabad')
+  const [tripPlan, setTripPlan]                     = useState(null)
   const mapPickHandler = useRef(null)
 
   useEffect(() => {
@@ -53,6 +71,22 @@ export function AppProvider({ children }) {
         if (!isMounted) return
         setBackendOk(false)
         setStatusMsg('⚠ Backend offline — run: uvicorn main:app --reload --port 8000')
+      })
+    return () => { isMounted = false }
+  }, [])
+
+  useEffect(() => {
+    let isMounted = true
+    const citiesReq = typeof api.getCities === 'function' ? api.getCities() : Promise.resolve([])
+    const statesReq = typeof api.getStates === 'function' ? api.getStates() : Promise.resolve({ states: [] })
+    Promise.all([citiesReq, statesReq])
+      .then(([cityList, stateRes]) => {
+        if (!isMounted) return
+        setCities(Array.isArray(cityList) ? cityList : [])
+        setStates(Array.isArray(stateRes?.states) ? stateRes.states : [])
+      })
+      .catch(() => {
+        // City metadata is non-critical — the map falls back to Hyderabad.
       })
     return () => { isMounted = false }
   }, [])
@@ -77,9 +111,11 @@ export function AppProvider({ children }) {
   )
 
   const attractions = useMemo(() => {
+    // Custom places are Hyderabad-legacy — only layer them onto Hyderabad data.
+    if (selectedCity !== 'hyderabad') return builtinAttractions
     const enriched = customPlaces.map(p => enrichCustom(p, builtinAttractions))
     return [...builtinAttractions, ...enriched]
-  }, [builtinAttractions, customPlaces, enrichCustom])
+  }, [builtinAttractions, customPlaces, enrichCustom, selectedCity])
 
   // O(1) lookup map — rebuilt only when attractions list changes
   const attractionMap = useMemo(
@@ -162,6 +198,29 @@ export function AppProvider({ children }) {
     setGoalIds(g => g.filter(x => x !== id));
   }, []);
 
+  const setSelectedCity = useCallback((key) => {
+    if (!key || key === selectedCity) return
+    if (typeof api.setCity === 'function') api.setCity(key)
+    setSelectedCityState(key)
+    // Attraction ids are city-scoped — drop selections from the previous city.
+    setStartId(null)
+    setGoalIds([])
+    setRoutePath([])
+    setTraceSteps([])
+    setTripPlan(null)
+    Promise.all([api.getAttractions(), api.getGraph()])
+      .then(([atts, g]) => {
+        setBuiltinAttractions(atts)
+        setGraph(g)
+        setStatusMsg('Ready')
+      })
+      .catch(() => {
+        setBuiltinAttractions([])
+        setGraph({})
+        setStatusMsg('⚠ Failed to load city data')
+      })
+  }, [selectedCity])
+
   const contextValue = useMemo(() => ({
     attractions,
     graph,
@@ -192,11 +251,18 @@ export function AppProvider({ children }) {
     startMapPick,
     cancelMapPick,
     handleMapPick,
+    cities,
+    states,
+    selectedCity,
+    setSelectedCity,
+    tripPlan,
+    setTripPlan,
   }), [
     attractions, graph, startId, goalIds, routePath, traceSteps, loading,
     statusMsg, backendOk, liveEnv, mapPickActive,
     getAttraction, routingPayload, resolveRoutingId, resolveRoutingIds,
-    toggleGoal, addCustomPlace, removeCustomPlace, startMapPick, cancelMapPick, handleMapPick
+    toggleGoal, addCustomPlace, removeCustomPlace, startMapPick, cancelMapPick, handleMapPick,
+    cities, states, selectedCity, setSelectedCity, tripPlan
   ])
 
   return (

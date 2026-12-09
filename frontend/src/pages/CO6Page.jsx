@@ -3,15 +3,24 @@ import PageLayout from '../components/PageLayout'
 import TraceViewer from '../components/TraceViewer'
 import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
-import { Zap, AlertTriangle, Shield } from 'lucide-react'
+import { MODULES } from '../utils/brand'
+import { Zap, AlertTriangle, Shield, ChevronDown } from 'lucide-react'
+
+// Map backend failure reasons / caught errors to traveler-friendly text.
+function mapFriendlyError(raw) {
+  const msg = String(raw || '').toLowerCase()
+  if (msg.includes('budget') || msg.includes('cost')) return 'This plan exceeds your budget. Try raising the budget or removing some places.'
+  if (msg.includes('schedule') || msg.includes('slot') || msg.includes('constraint') || msg.includes('time') || msg.includes('ac-3')) return "We couldn't create a schedule that fits your selected time and places. Try fewer places or increase your trip time."
+  return 'Something went wrong talking to the planner. Please try again.'
+}
 
 const STAGES = [
-  { key: 'co1_setup', label: 'CO1 Agent', short: 'Agent' },
-  { key: 'co2_search', label: 'CO2 Search', short: 'Search' },
-  { key: 'co3_csp', label: 'CO3 CSP', short: 'CSP' },
-  { key: 'co5_probabilistic', label: 'CO5 Prob', short: 'Prob' },
-  { key: 'co4_decision', label: 'CO4 Decision', short: 'Decision' },
-  { key: 'co6_hybrid', label: 'CO6 Ethics', short: 'Ethics' },
+  { key: 'co1_setup', label: MODULES.co1.label, short: 'Agent' },
+  { key: 'co2_search', label: MODULES.co2.label, short: 'Search' },
+  { key: 'co3_csp', label: MODULES.co3.label, short: 'CSP' },
+  { key: 'co5_probabilistic', label: MODULES.co5.label, short: 'Prob' },
+  { key: 'co4_decision', label: MODULES.co4.label, short: 'Decision' },
+  { key: 'co6_hybrid', label: 'Ethics Audit', short: 'Ethics' },
 ]
 
 export default function CO6Page() {
@@ -25,6 +34,7 @@ export default function CO6Page() {
   const [avoidCrowds, setAvoidCrowds] = useState(false)
   const [result, setResult] = useState(null)
   const [activeStage, setActiveStage] = useState(null)
+  const [showHowItWorks, setShowHowItWorks] = useState(false)
 
   async function fetchLiveWeather() {
     setLoading(true); setStatus('Fetching live weather...')
@@ -66,7 +76,7 @@ export default function CO6Page() {
       if (data.final_recommendation?.route?.path) setRoutePath(data.final_recommendation.route.path)
       if (data.co2_search?.astar_trace) setTraceSteps(data.co2_search.astar_trace)
       setStatus(`Hybrid done — ${data.total_runtime_ms}ms`)
-    } catch (e) { setStatus('Error: ' + e.message) }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
@@ -75,14 +85,7 @@ export default function CO6Page() {
   const schedule = rec?.schedule || {}
 
   return (
-    <PageLayout title="CO6 — Hybrid Pipeline" subtitle="Agent → Search → CSP → Probabilistic → Decision → Ethics" accentClass="text-orange-700">
-      <div className="co-banner bg-orange-50 border-orange-200 text-orange-800">
-        <strong>Hybrid Architecture</strong> — Combines all 6 COs into one pipeline:
-        Agent perceives environment → A* finds candidate routes → CSP schedules visits →
-        Bayesian Network predicts satisfaction → Utility selects best plan →
-        Ethics audit checks bias in heuristics and uncertainty miscalibration.
-      </div>
-
+    <PageLayout title={MODULES.co6.label} subtitle="Runs the full planner: route, schedule, predictions and the final pick" accentClass="text-orange-700">
       <div className="card p-4 space-y-3">
         <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Pipeline Configuration</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -128,7 +131,7 @@ export default function CO6Page() {
         </div>
         <label htmlFor="co6-crowds" className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer p-2 rounded-lg hover:bg-gray-50 touch-target min-h-[44px]">
           <input id="co6-crowds" aria-label="Avoid crowds" type="checkbox" checked={avoidCrowds} onChange={e => setAvoidCrowds(e.target.checked)} className="accent-orange-500 rounded w-5 h-5" />
-          Avoid Crowds (CO1 Rule-based heuristic)
+          Avoid Crowds ({MODULES.co1.label} rule-based heuristic)
         </label>
 
         <div className="flex gap-2">
@@ -142,6 +145,29 @@ export default function CO6Page() {
         <button onClick={runHybrid} disabled={loading} className="btn-primary w-full touch-target">
           <Zap size={16} /> Run Full Hybrid Pipeline
         </button>
+      </div>
+
+      <div className="card p-4">
+        <button type="button" onClick={() => setShowHowItWorks(v => !v)}
+          className="w-full flex items-center justify-between gap-2 text-sm font-bold text-gray-700 touch-target min-h-[44px]">
+          <span>How does this work?</span>
+          <ChevronDown size={16} className={`shrink-0 transition-transform ${showHowItWorks ? 'rotate-180' : ''}`} />
+        </button>
+        <div className={showHowItWorks ? 'mt-3 space-y-3' : 'hidden'}>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{MODULES.co6.tech}</p>
+          <div className="co-banner bg-orange-50 border-orange-200 text-orange-800">
+            <strong>Hybrid Architecture</strong> — Combines all 6 COs into one pipeline:
+            Agent perceives environment → A* finds candidate routes → CSP schedules visits →
+            Bayesian Network predicts satisfaction → Utility selects best plan →
+            Ethics audit checks bias in heuristics and uncertainty miscalibration.
+          </div>
+          <div className="co-banner bg-orange-50 border-orange-200 text-orange-800">
+            <strong>Key limitations:</strong> Heuristic bias toward popular attractions,
+            uncertainty miscalibration in crowd predictions, and CSP optimality
+            vs. runtime tradeoffs. The system is a planning aid, not a substitute
+            for human judgment.
+          </div>
+        </div>
       </div>
 
       {result && (
@@ -205,7 +231,7 @@ export default function CO6Page() {
             {activeStage === 'co3_csp' && result.co3_csp?.csp_result && (
               <div className="bg-emerald-50 rounded-lg p-3 text-xs space-y-1.5">
                 <div className="font-semibold text-emerald-700">
-                  {result.co3_csp.csp_result.success ? 'Schedule Found' : 'Failed — ' + result.co3_csp.csp_result.failure_reason}
+                  {result.co3_csp.csp_result.success ? 'Schedule Found' : 'Failed — ' + mapFriendlyError(result.co3_csp.csp_result.failure_reason)}
                 </div>
                 {result.co3_csp.csp_result.success && Object.entries(result.co3_csp.csp_result.schedule || {}).map(([id, s]) => (
                   <div key={id} className="text-emerald-600">[{s.slot}] {s.name}</div>
@@ -313,12 +339,6 @@ export default function CO6Page() {
                     <li key={i}><span className="font-medium">{b.type}:</span> {b.description}</li>
                   ))}
                 </ul>
-                <p className="mt-2">
-                  <strong>Key limitations:</strong> Heuristic bias toward popular attractions,
-                  uncertainty miscalibration in crowd predictions, and CSP optimality
-                  vs. runtime tradeoffs. The system is a planning aid, not a substitute
-                  for human judgment.
-                </p>
               </div>
             </div>
           )}

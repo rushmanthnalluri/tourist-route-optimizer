@@ -3,8 +3,6 @@ import { render, screen, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import MapView from '../src/components/MapView.jsx';
-import AttractionSidebar from '../src/components/AttractionSidebar.jsx';
-import DestinationSearch from '../src/components/DestinationSearch.jsx';
 import TraceViewer from '../src/components/TraceViewer.jsx';
 import NavSidebar from '../src/components/NavSidebar.jsx';
 import { useApp } from '../src/context/AppContext';
@@ -80,18 +78,6 @@ describe('Components', () => {
   it('renders MapView', async () => {
     await act(async () => {
       render(<MapView attractions={[]} goalIds={[]} routePath={[]} onMapPick={vi.fn()} />, { wrapper: Wrap });
-    });
-  });
-
-  it('renders AttractionSidebar', async () => {
-    await act(async () => {
-      render(<AttractionSidebar attractions={[]} goalIds={[]} routePath={[]} onSetStart={vi.fn()} onToggleGoal={vi.fn()} />, { wrapper: Wrap });
-    });
-  });
-
-  it('renders DestinationSearch', async () => {
-    await act(async () => {
-      render(<DestinationSearch />, { wrapper: Wrap });
     });
   });
 

@@ -6,15 +6,16 @@ import {
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
+import { BRAND_NAME, BRAND_TAGLINE, MODULES } from '../utils/brand'
 
 const NAV = [
   { to: '/', icon: Home, label: 'Home', sub: 'Overview' },
-  { to: '/co1', icon: MapPin, label: 'CO1 — Agent', sub: 'PEAS · Graph' },
-  { to: '/co2', icon: Cpu, label: 'CO2 — Search', sub: 'A* · BFS · DFS' },
-  { to: '/co3', icon: Calendar, label: 'CO3 — CSP', sub: 'Scheduling' },
-  { to: '/co4', icon: GitMerge, label: 'CO4 — Decision', sub: 'Utility · Minimax' },
-  { to: '/co5', icon: Brain, label: 'CO5 — Prob.', sub: 'Bayes · HMM' },
-  { to: '/co6', icon: Zap, label: 'CO6 — Hybrid', sub: 'Full pipeline' },
+  { to: MODULES.co1.path, icon: MapPin, label: MODULES.co1.label, sub: MODULES.co1.tech },
+  { to: MODULES.co2.path, icon: Cpu, label: MODULES.co2.label, sub: MODULES.co2.tech },
+  { to: MODULES.co3.path, icon: Calendar, label: MODULES.co3.label, sub: MODULES.co3.tech },
+  { to: MODULES.co4.path, icon: GitMerge, label: MODULES.co4.label, sub: MODULES.co4.tech },
+  { to: MODULES.co5.path, icon: Brain, label: MODULES.co5.label, sub: MODULES.co5.tech },
+  { to: MODULES.co6.path, icon: Zap, label: MODULES.co6.label, sub: MODULES.co6.tech },
 ]
 
 const CO_COLORS = {
@@ -99,8 +100,8 @@ export default function NavSidebar({ isOpen = false, onClose = () => {} }) {
               <MapPin size={20} className="text-white" />
             </div>
             <div>
-              <p className="text-lg font-bold text-gray-900 leading-none">HydAI</p>
-              <p className="text-xs text-gray-400 mt-0.5">Route Optimizer</p>
+              <p className="text-lg font-bold text-gray-900 leading-none">{BRAND_NAME}</p>
+              <p className="text-xs text-gray-400 mt-0.5">{BRAND_TAGLINE}</p>
             </div>
           </div>
           <button

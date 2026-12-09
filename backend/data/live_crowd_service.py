@@ -1,17 +1,38 @@
 import datetime
 from zoneinfo import ZoneInfo
+from typing import Dict, Tuple
 from backend.data.weather_service import weather_service
-from backend.data.hyderabad_attractions import ATTRACTIONS
+from backend.data.city_context import get_context
 
 
 class LiveCrowdService:
     def __init__(self):
         # We store the original crowd_probs to allow resetting or consistent updates
-        self.original_probs = {a.id: dict(a.crowd_probs) for a in ATTRACTIONS}
-        # Store original ratings to compute live ratings dynamically
-        self.original_ratings = {a.id: a.rating for a in ATTRACTIONS}
+        # (snapshotted per city, keyed by city key; Hyderabad is eagerly snapshotted
+        # to preserve the historical original_probs/original_ratings attributes)
+        default_ctx = get_context("hyderabad")
+        self.original_probs = {
+            a.id: dict(a.crowd_probs) for a in default_ctx.attractions
+        }
+        self.original_ratings = {a.id: a.rating for a in default_ctx.attractions}
+        self._originals: Dict[str, Tuple[dict, dict]] = {
+            default_ctx.info.key: (self.original_probs, self.original_ratings)
+        }
 
-    async def update_live_crowds(self):
+    def _originals_for(self, ctx) -> Tuple[dict, dict]:
+        key = ctx.info.key
+        if key not in self._originals:
+            self._originals[key] = (
+                {a.id: dict(a.crowd_probs) for a in ctx.attractions},
+                {a.id: a.rating for a in ctx.attractions},
+            )
+        return self._originals[key]
+
+    async def update_live_crowds(self, city: str = "hyderabad"):
+        ctx = get_context(city)
+        attractions = ctx.attractions
+        original_probs, original_ratings = self._originals_for(ctx)
+
         # 1. Get current time in IST
         ist = ZoneInfo("Asia/Kolkata")
         now = datetime.datetime.now(ist)
@@ -27,7 +48,7 @@ class LiveCrowdService:
             time_slot = "evening"
 
         # 2. Get live weather
-        condition, prob_rain = await weather_service.get_live_weather()
+        condition, prob_rain = await weather_service.get_live_weather(city)
 
         # 3. Compute global modifiers
         weekend_mult = 1.4 if is_weekend else 1.0
@@ -42,10 +63,10 @@ class LiveCrowdService:
             weather_mult_outdoor = 1.2
             weather_mult_indoor = 0.9
 
-        # 4. Update the global ATTRACTIONS list
+        # 4. Update the city's attractions in place
         avg_crowd = 0.0
-        for a in ATTRACTIONS:
-            base_prob = self.original_probs[a.id].get(time_slot, 0.5)
+        for a in attractions:
+            base_prob = original_probs[a.id].get(time_slot, 0.5)
 
             # Apply modifiers
             mult = weekend_mult
@@ -63,14 +84,12 @@ class LiveCrowdService:
                     a.crowd_probs[ts] = round(new_prob, 2)
                 else:
                     a.crowd_probs[ts] = round(
-                        min(
-                            0.99, self.original_probs[a.id].get(ts, 0.5) * weekend_mult
-                        ),
+                        min(0.99, original_probs[a.id].get(ts, 0.5) * weekend_mult),
                         2,
                     )
 
             # Mutate live rating
-            base_rating = self.original_ratings[a.id]
+            base_rating = original_ratings[a.id]
             new_rating = base_rating
 
             if condition == "sunny" and a.weather_sensitivity > 0.5:
@@ -87,7 +106,7 @@ class LiveCrowdService:
 
             avg_crowd += new_prob
 
-        avg_crowd /= len(ATTRACTIONS)
+        avg_crowd /= len(attractions)
 
         day_str = "Weekend" if is_weekend else "Weekday"
         time_str = now.strftime("%I:%M %p")

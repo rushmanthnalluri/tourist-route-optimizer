@@ -2,23 +2,27 @@ import httpx
 import logging
 import os
 from typing import Dict, List, Tuple
-from backend.data.hyderabad_attractions import ATTRACTIONS, GRAPH
+from backend.data.city_context import get_context
 
 logger = logging.getLogger(__name__)
 
 
 class RoutingService:
-    async def fetch_live_traffic(self) -> bool:
+    async def fetch_live_traffic(self, city: str = "hyderabad") -> bool:
         """
-        Fetches a 25x25 routing matrix from OSRM public API and updates the global GRAPH.
+        Fetches a routing matrix from OSRM public API and updates the city's
+        graph in place (for the default city this is the global GRAPH object).
         Returns True if successful, False otherwise.
         """
         import datetime
         from zoneinfo import ZoneInfo
 
+        ctx = get_context(city)
+        attractions = ctx.attractions
+
         # Build coordinates string for OSRM: "lon1,lat1;lon2,lat2;..."
         coords_list = []
-        for a in ATTRACTIONS:
+        for a in attractions:
             coords_list.append(f"{a.lng},{a.lat}")
 
         coords_str = ";".join(coords_list)
@@ -54,13 +58,13 @@ class RoutingService:
                     traffic_mult = 0.8  # Night clear roads
 
                 new_graph: Dict[int, List[Tuple[int, float, float, float]]] = {
-                    a.id: [] for a in ATTRACTIONS
+                    a.id: [] for a in attractions
                 }
 
                 auto_cost_per_km = 12.0
 
-                for i, src in enumerate(ATTRACTIONS):
-                    for j, dst in enumerate(ATTRACTIONS):
+                for i, src in enumerate(attractions):
+                    for j, dst in enumerate(attractions):
                         if i == j:
                             continue
 
@@ -78,11 +82,12 @@ class RoutingService:
 
                         new_graph[src.id].append((dst.id, road_km, time_min, cost_inr))
 
-                # Update the global GRAPH in place so existing imports in co2_search.py see the new values
-                GRAPH.clear()
-                GRAPH.update(new_graph)
+                # Update the graph in place so existing imports in co2_search.py
+                # (which hold the same dict object for the default city) see the new values
+                ctx.graph.clear()
+                ctx.graph.update(new_graph)
                 logger.info(
-                    f"Successfully updated global GRAPH with live OSRM traffic data. Traffic multiplier: {traffic_mult}x at {hour}:00 IST"
+                    f"Successfully updated graph for {ctx.info.name} with live OSRM traffic data. Traffic multiplier: {traffic_mult}x at {hour}:00 IST"
                 )
                 return True
 

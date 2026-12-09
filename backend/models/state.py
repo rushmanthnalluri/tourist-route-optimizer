@@ -1,6 +1,9 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from backend.data.city_context import CityContext
 
 
 @dataclass
@@ -92,11 +95,13 @@ class TouristProblem:
     start_hour: float = 9.0
     preferred_categories: List[str] = field(default_factory=list)
     avoid_crowds: bool = False
+    ctx: Optional[CityContext] = field(default=None, compare=False)
 
     def initial_state(self) -> TouristState:
-        from backend.data.hyderabad_attractions import ATTRACTION_MAP
+        from backend.data.city_context import get_context
 
-        attr = ATTRACTION_MAP.get(self.start_id)
+        ctx = self.ctx if self.ctx is not None else get_context("hyderabad")
+        attr = ctx.attraction_map.get(self.start_id)
         entry_cost = attr.entry_cost if attr else 0.0
         duration = attr.duration_min if attr else 0.0
         return TouristState(

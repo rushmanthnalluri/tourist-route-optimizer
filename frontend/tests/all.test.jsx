@@ -7,6 +7,8 @@ vi.mock('../src/utils/api', () => ({
   api: {
     getAttractions: vi.fn().mockResolvedValue([]),
     getGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [] }),
+    getCities: vi.fn().mockResolvedValue([]),
+    getStates: vi.fn().mockResolvedValue([]),
     runSearch: vi.fn().mockResolvedValue({ success: true, path: [1, 2] }),
     scheduleCSP: vi.fn().mockResolvedValue({ success: true, schedule: [] }),
     computeUtility: vi.fn().mockResolvedValue({ utility: 100 }),
@@ -28,6 +30,6 @@ describe('App Test', () => {
         </MemoryRouter>
       );
     });
-    expect(screen.getAllByText(/HydAI/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/YatraAI/i)[0]).toBeInTheDocument();
   });
 });

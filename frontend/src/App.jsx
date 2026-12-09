@@ -3,6 +3,7 @@ import { Routes, Route } from 'react-router-dom'
 import { AppProvider } from './context/AppProvider'
 import NavSidebar from './components/NavSidebar'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { BRAND_NAME } from './utils/brand'
 import { MapPin } from 'lucide-react'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
@@ -54,7 +55,7 @@ export default function App() {
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-600">
                 <MapPin size={18} className="text-white" aria-hidden="true" />
               </div>
-              <span className="truncate text-base font-bold text-gray-900">HydAI</span>
+              <span className="truncate text-base font-bold text-gray-900">{BRAND_NAME}</span>
             </div>
           </div>
           <ErrorBoundary>

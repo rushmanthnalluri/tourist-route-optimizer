@@ -1,11 +1,15 @@
 from __future__ import annotations
-from backend.data.hyderabad_attractions import ATTRACTION_MAP
+from backend.data.city_context import CityContext, get_context
 import sys
 import os
 import random
 from typing import Dict, List, Tuple, Any, Optional
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _resolve(ctx: Optional[CityContext]) -> CityContext:
+    return ctx if ctx is not None else get_context("hyderabad")
 
 
 def normalize_weather(weather: Optional[str]) -> Optional[str]:
@@ -23,11 +27,15 @@ def bayes_rule(prior: float, likelihood: float, evidence_prob: float) -> float:
 
 
 def bayes_update_crowd(
-    time_slot: str, day_type: str, weather: str, attraction_id: int
+    time_slot: str,
+    day_type: str,
+    weather: str,
+    attraction_id: int,
+    ctx: Optional[CityContext] = None,
 ) -> Dict[str, Any]:
     weather = normalize_weather(weather) or "sunny"
 
-    attr = ATTRACTION_MAP.get(attraction_id)
+    attr = _resolve(ctx).attraction_map.get(attraction_id)
     if attr is None:
         return {}
 

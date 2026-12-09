@@ -3,7 +3,16 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import PageLayout from '../components/PageLayout'
 import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
-import { Brain, Sigma, GitBranch, RefreshCw } from 'lucide-react'
+import { MODULES } from '../utils/brand'
+import { Brain, Sigma, GitBranch, RefreshCw, ChevronDown } from 'lucide-react'
+
+// Map backend failure reasons / caught errors to traveler-friendly text.
+function mapFriendlyError(raw) {
+  const msg = String(raw || '').toLowerCase()
+  if (msg.includes('budget') || msg.includes('cost')) return 'This plan exceeds your budget. Try raising the budget or removing some places.'
+  if (msg.includes('schedule') || msg.includes('slot') || msg.includes('constraint') || msg.includes('time') || msg.includes('ac-3')) return "We couldn't create a schedule that fits your selected time and places. Try fewer places or increase your trip time."
+  return 'Something went wrong talking to the planner. Please try again.'
+}
 
 const HMM_OBS = ['gps_stationary', 'gps_moving', 'ticket_scanned', 'photo_taken']
 
@@ -19,6 +28,7 @@ export default function CO5Page() {
   const [bayesResult, setBayesResult] = useState(null)
   const [inferResult, setInferResult] = useState(null)
   const [hmmResult, setHmmResult] = useState(null)
+  const [showHowItWorks, setShowHowItWorks] = useState(false)
 
   useEffect(() => {
     if (liveEnv) {
@@ -36,7 +46,7 @@ export default function CO5Page() {
       const data = await api.bayesUpdate({ attraction_id: attractionId, time_slot: timeSlot, day_type: dayType, weather })
       setBayesResult(data)
       setStatus('Bayes update done')
-    } catch { setStatus('Error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
@@ -47,7 +57,7 @@ export default function CO5Page() {
       const data = await api.infer({ evidence, query: 'satisfaction', method, n_samples: 5000 })
       setInferResult(data)
       setStatus(`Inference done (${method})`)
-    } catch { setStatus('Error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
@@ -57,7 +67,7 @@ export default function CO5Page() {
       const data = await api.hmmTrack({ observations: hmmObs })
       setHmmResult(data)
       setStatus('HMM tracking done')
-    } catch { setStatus('Error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
@@ -75,14 +85,7 @@ export default function CO5Page() {
   ] : []
 
   return (
-    <PageLayout title="CO5 — Probabilistic Reasoning" subtitle="Bayes · Bayesian Network · HMM · Sensor Fusion" accentClass="text-violet-700">
-      <div className="co-banner bg-violet-50 border-violet-200 text-violet-800">
-        <strong>Probabilistic AI</strong> — Bayes Rule updates crowd belief given
-        evidence. Bayesian Network (Weather→Crowd→WaitTime→Satisfaction) with CPTs.
-        Variable Elimination (exact) and Rejection / Likelihood-Weighting sampling.
-        HMM tracks tourist state (Resting / Traveling / Visiting) via Viterbi.
-      </div>
-
+    <PageLayout title={MODULES.co5.label} subtitle="Predicts crowds and satisfaction to guide your plans" accentClass="text-violet-700">
       <div className="card p-4">
         <div className="flex justify-between items-center mb-3">
           <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Common Evidence</p>
@@ -113,7 +116,6 @@ export default function CO5Page() {
           <Sigma size={16} />
           <span className="text-sm font-bold">1. Bayes Rule — Crowd Estimation</span>
         </div>
-        <p className="text-xs text-gray-500">P(crowd | evidence) = P(evidence | crowd) · P(crowd) / P(evidence)</p>
         <div>
           <label htmlFor="co5-attraction" className="text-xs font-medium text-gray-500 mb-1 block">Attraction</label>
           <select id="co5-attraction" aria-label="Select attraction" value={attractionId} onChange={e => setAttrId(+e.target.value)} className="inp text-sm">
@@ -147,7 +149,6 @@ export default function CO5Page() {
           <Brain size={16} />
           <span className="text-sm font-bold">2. Bayesian Network Inference</span>
         </div>
-        <p className="text-xs text-gray-500">Query: P(Satisfaction | Weather, TimeSlot, DayType) via Variable Elimination or Sampling</p>
         <div className="grid grid-cols-3 gap-2">
           {[
             { id: 'exact', label: 'Var. Elim' },
@@ -203,7 +204,6 @@ export default function CO5Page() {
           <GitBranch size={16} />
           <span className="text-sm font-bold">3. HMM Tourist State Tracking</span>
         </div>
-        <p className="text-xs text-gray-500">Hidden states: Resting / Traveling / Visiting. Observations: GPS, ticket scans, photos. Viterbi algorithm.</p>
         <div>
           <p className="text-xs font-medium text-gray-500 mb-1.5">Observations (click to toggle)</p>
           <div className="flex flex-wrap gap-1.5">
@@ -243,6 +243,34 @@ export default function CO5Page() {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="card p-4">
+        <button type="button" onClick={() => setShowHowItWorks(v => !v)}
+          className="w-full flex items-center justify-between gap-2 text-sm font-bold text-gray-700 touch-target min-h-[44px]">
+          <span>How does this work?</span>
+          <ChevronDown size={16} className={`shrink-0 transition-transform ${showHowItWorks ? 'rotate-180' : ''}`} />
+        </button>
+        <div className={showHowItWorks ? 'mt-3 space-y-3' : 'hidden'}>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{MODULES.co5.tech}</p>
+          <div className="co-banner bg-violet-50 border-violet-200 text-violet-800">
+            <strong>Probabilistic AI</strong> — Bayes Rule updates crowd belief given
+            evidence. Bayesian Network (Weather→Crowd→WaitTime→Satisfaction) with CPTs.
+            Variable Elimination (exact) and Rejection / Likelihood-Weighting sampling.
+            HMM tracks tourist state (Resting / Traveling / Visiting) via Viterbi.
+          </div>
+          <div className="co-banner bg-violet-50 border-violet-200 text-violet-800">
+            <strong>Bayes Rule</strong> — P(crowd | evidence) = P(evidence | crowd) · P(crowd) / P(evidence)
+          </div>
+          <div className="co-banner bg-violet-50 border-violet-200 text-violet-800">
+            <strong>BN Inference</strong> — Query: P(Satisfaction | Weather, TimeSlot, DayType)
+            via Variable Elimination or Sampling.
+          </div>
+          <div className="co-banner bg-violet-50 border-violet-200 text-violet-800">
+            <strong>HMM</strong> — Hidden states: Resting / Traveling / Visiting.
+            Observations: GPS, ticket scans, photos. Viterbi algorithm.
+          </div>
+        </div>
       </div>
     </PageLayout>
   )

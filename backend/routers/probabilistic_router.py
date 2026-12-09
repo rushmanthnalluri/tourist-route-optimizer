@@ -7,10 +7,11 @@ from backend.algorithms.co5_probabilistic import (
 )
 from backend.data.weather_service import weather_service
 from backend.data.live_crowd_service import live_crowd_service
-from backend.data.memory_repository import MemoryAttractionRepository
-from fastapi import APIRouter
+from backend.data.city_context import get_context
+from backend.data.locations import resolve_city, CITIES
+from fastapi import APIRouter, HTTPException
 from typing import Optional, Dict, List
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ValidationInfo
 from enum import Enum
 import sys
 import os
@@ -18,10 +19,30 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 router = APIRouter(prefix="/api/probabilistic", tags=["CO5 Probabilistic"])
-repo = MemoryAttractionRepository()
 
 _bn = BayesianNetwork()
 _hmm = TouristHMM()
+
+
+def _city_names() -> str:
+    return ", ".join(info.name for info in CITIES.values())
+
+
+def _resolve_city_field(v: str) -> str:
+    key = resolve_city(v)
+    if key is None:
+        raise ValueError(f"Unknown city '{v}'. Available cities: {_city_names()}")
+    return key
+
+
+def _resolve_city_or_422(city: str) -> str:
+    key = resolve_city(city)
+    if key is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown city '{city}'. Available cities: {_city_names()}",
+        )
+    return key
 
 
 class InferenceMethod(str, Enum):
@@ -31,34 +52,57 @@ class InferenceMethod(str, Enum):
 
 
 class BayesRequest(BaseModel):
+    city: str = "hyderabad"
     attraction_id: int
     time_slot: str = "afternoon"
     day_type: str = "weekday"
     weather: str = "sunny"
 
+    @field_validator("city")
+    @classmethod
+    def validate_city(cls, v: str) -> str:
+        return _resolve_city_field(v)
+
     @field_validator("attraction_id")
     @classmethod
-    def validate_attraction_id(cls, v: int) -> int:
-        if repo.get_attraction(v) is None:
+    def validate_attraction_id(cls, v: int, info: ValidationInfo) -> int:
+        attraction_map = get_context(info.data.get("city", "hyderabad")).attraction_map
+        if v not in attraction_map:
             raise ValueError(f"attraction_id {v} does not exist")
         return v
 
 
 class InferenceRequest(BaseModel):
+    city: str = "hyderabad"
     evidence: Dict[str, str]
     query: str = "satisfaction"
     n_samples: int = Field(5000, ge=1, le=50000)
     method: InferenceMethod = InferenceMethod.exact
 
+    @field_validator("city")
+    @classmethod
+    def validate_city(cls, v: str) -> str:
+        return _resolve_city_field(v)
+
 
 class HMMRequest(BaseModel):
+    city: str = "hyderabad"
     observations: List[str] = Field(default_factory=list, max_length=100)
+
+    @field_validator("city")
+    @classmethod
+    def validate_city(cls, v: str) -> str:
+        return _resolve_city_field(v)
 
 
 @router.post("/bayes-update")
 async def bayes_update(req: BayesRequest):
     return bayes_update_crowd(
-        req.time_slot, req.day_type, req.weather, req.attraction_id
+        req.time_slot,
+        req.day_type,
+        req.weather,
+        req.attraction_id,
+        ctx=get_context(req.city),
     )
 
 
@@ -88,11 +132,16 @@ async def hmm_track(req: HMMRequest):
 
 
 @router.get("/live-weather")
-async def get_live_weather():
-    condition, prob_rain = await weather_service.get_live_weather()
-    return {"weather": condition, "prob_rain": prob_rain}
+async def get_live_weather(city: str = "hyderabad"):
+    key = _resolve_city_or_422(city)
+    condition, prob_rain = await weather_service.get_live_weather(key)
+    return {
+        "weather": condition,
+        "prob_rain": prob_rain,
+        "city": get_context(key).info.name,
+    }
 
 
 @router.get("/live-crowds")
-async def get_live_crowds():
-    return await live_crowd_service.update_live_crowds()
+async def get_live_crowds(city: str = "hyderabad"):
+    return await live_crowd_service.update_live_crowds(_resolve_city_or_422(city))

@@ -1,12 +1,18 @@
 from __future__ import annotations
 from backend.data.hyderabad_attractions import ATTRACTION_MAP
+from backend.data.city_context import CityContext, get_context
 import sys
 import os
 import random
 import time
-from typing import List, Dict, Tuple, Optional, Any
+from typing import List, Dict, Tuple, Optional, Any, Union
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _resolve(ctx: Optional[CityContext]) -> CityContext:
+    return ctx if ctx is not None else get_context("hyderabad")
+
 
 TIME_SLOTS = ["morning", "afternoon", "evening"]
 
@@ -18,6 +24,37 @@ SLOT_HOURS: Dict[str, Tuple[int, int]] = {
 
 SLOT_START: Dict[str, float] = {"morning": 9.0, "afternoon": 12.0, "evening": 17.0}
 
+# A domain value is a plain slot name ("morning"/"afternoon"/"evening") for a
+# single-day problem, or a (day_index, slot) pair when days > 1. Day indices
+# are 0-based internally and reported 1-based in results and traces.
+DomainValue = Union[str, Tuple[int, str]]
+
+MAX_DAYS = 7
+
+
+def _validate_days(days: int) -> int:
+    if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= MAX_DAYS:
+        raise ValueError(f"days must be an integer between 1 and {MAX_DAYS}, got {days!r}")
+    return days
+
+
+def _days_breakdown(
+    assignment: Dict[int, DomainValue],
+    schedule: Dict[int, Dict[str, Any]],
+    days: int,
+) -> Dict[str, Dict[str, List[Dict[str, Any]]]]:
+    """Group scheduled attractions into per-day, per-slot lists (multi-day only)."""
+    breakdown: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
+        f"day_{d + 1}": {slot: [] for slot in TIME_SLOTS} for d in range(days)
+    }
+    for aid, value in assignment.items():
+        info = schedule.get(aid)
+        if info is None:
+            continue
+        day_index, slot = value  # type: ignore[misc]
+        breakdown[f"day_{day_index + 1}"][slot].append({"attraction_id": aid, **info})
+    return breakdown
+
 
 class TouristCSP:
     def __init__(
@@ -28,6 +65,8 @@ class TouristCSP:
         preferred_categories: Optional[List[str]] = None,
         must_morning: Optional[List[int]] = None,
         must_avoid_slots: Optional[Dict[int, List[str]]] = None,
+        ctx: Optional[CityContext] = None,
+        days: int = 1,
     ):
         self.variables: List[int] = attraction_ids
         self.budget = budget_inr
@@ -35,8 +74,10 @@ class TouristCSP:
         self.preferred_categories = preferred_categories or []
         self.must_morning = must_morning or []
         self.must_avoid_slots = must_avoid_slots or {}
+        self.ctx = _resolve(ctx)
+        self.days = _validate_days(days)
 
-        self.domains: Dict[int, List[str]] = {}
+        self.domains: Dict[int, List[DomainValue]] = {}
         for aid in self.variables:
             self.domains[aid] = self._initial_domain(aid)
 
@@ -44,32 +85,56 @@ class TouristCSP:
         self.backtracks = 0
         self.constraint_checks = 0
 
-    def _initial_domain(self, aid: int) -> List[str]:
-        attr = ATTRACTION_MAP.get(aid)
-        if attr is None:
+    def _all_values(self) -> List[DomainValue]:
+        if self.days == 1:
             return list(TIME_SLOTS)
-        valid = []
-        for slot, (start, end) in SLOT_HOURS.items():
-            open_overlap = min(attr.closing_time, end) - max(attr.opening_time, start)
-            if open_overlap >= 0.5:
-                valid.append(slot)
-        avoid = self.must_avoid_slots.get(aid, [])
-        valid = [s for s in valid if s not in avoid]
-        if aid in self.must_morning:
-            valid = [s for s in valid if s == "morning"] or valid
-        return valid if valid else list(TIME_SLOTS)
+        return [(d, s) for d in range(self.days) for s in TIME_SLOTS]
+
+    def _value_slot(self, value: DomainValue) -> str:
+        return value if self.days == 1 else value[1]  # type: ignore[index]
+
+    def _value_day(self, value: DomainValue) -> int:
+        """1-based day number for a domain value (always 1 when days == 1)."""
+        return 1 if self.days == 1 else value[0] + 1  # type: ignore[index]
+
+    def _trace_value(self, value: DomainValue) -> Dict[str, Any]:
+        if self.days == 1:
+            return {"slot": value}
+        return {"slot": value[1], "day": value[0] + 1}  # type: ignore[index]
+
+    def _initial_domain(self, aid: int) -> List[DomainValue]:
+        attr = self.ctx.attraction_map.get(aid)
+        if attr is None:
+            base: List[str] = list(TIME_SLOTS)
+        else:
+            valid = []
+            for slot, (start, end) in SLOT_HOURS.items():
+                open_overlap = min(attr.closing_time, end) - max(attr.opening_time, start)
+                if open_overlap >= 0.5:
+                    valid.append(slot)
+            avoid = self.must_avoid_slots.get(aid, [])
+            valid = [s for s in valid if s not in avoid]
+            if aid in self.must_morning:
+                valid = [s for s in valid if s == "morning"] or valid
+            base = valid if valid else list(TIME_SLOTS)
+        if self.days == 1:
+            return list(base)
+        # Multi-day: every per-day constraint below applies to one (day, slot)
+        # pair, so the domain is the cartesian product of days and valid slots.
+        return [(d, s) for d in range(self.days) for s in base]
 
     def _log(self, step: str, **kwargs) -> None:
         self.trace.append({"step": step, **kwargs})
 
     def is_consistent(
-        self, aid: int, slot: str, assignment: Dict[int, str]
+        self, aid: int, value: DomainValue, assignment: Dict[int, DomainValue]
     ) -> Tuple[bool, str]:
         self.constraint_checks += 1
-        attr = ATTRACTION_MAP.get(aid)
+        attr = self.ctx.attraction_map.get(aid)
         if attr is None:
             return False, "Unknown attraction"
 
+        slot = self._value_slot(value)
         slot_start, slot_end = SLOT_HOURS[slot]
         open_overlap = min(attr.closing_time, slot_end) - max(
             attr.opening_time, slot_start
@@ -77,16 +142,20 @@ class TouristCSP:
         if open_overlap < 0.5:
             return False, f"OPENING_HOURS: {attr.name} is not open enough during {slot}"
 
+        # Per-day slot capacity: for multi-day problems, values only compare
+        # equal when both the day index and the slot match.
         slot_count = sum(
             1
-            for assigned_id, assigned_slot in assignment.items()
-            if assigned_slot == slot and assigned_id != aid
+            for assigned_id, assigned_value in assignment.items()
+            if assigned_value == value and assigned_id != aid
         )
         if slot_count >= 2:
             return False, f"SLOT_FULL: {slot} already has 2 attractions"
 
         current_cost = sum(
-            ATTRACTION_MAP[i].entry_cost for i in assignment if i in ATTRACTION_MAP
+            self.ctx.attraction_map[i].entry_cost
+            for i in assignment
+            if i in self.ctx.attraction_map
         )
         if current_cost + attr.entry_cost > self.budget:
             return (
@@ -95,7 +164,9 @@ class TouristCSP:
             )
 
         current_time = sum(
-            ATTRACTION_MAP[i].duration_min for i in assignment if i in ATTRACTION_MAP
+            self.ctx.attraction_map[i].duration_min
+            for i in assignment
+            if i in self.ctx.attraction_map
         )
         if current_time + attr.duration_min > self.max_time:
             return (
@@ -111,9 +182,9 @@ class TouristCSP:
             actual_limit = max(limit, attr.duration_min)
 
             slot_total_duration = sum(
-                ATTRACTION_MAP[i].duration_min
-                for i, s in assignment.items()
-                if s == slot and i != aid and i in ATTRACTION_MAP
+                self.ctx.attraction_map[i].duration_min
+                for i, v in assignment.items()
+                if v == value and i != aid and i in self.ctx.attraction_map
             )
             if slot_total_duration + attr.duration_min > actual_limit:
                 return (
@@ -123,32 +194,40 @@ class TouristCSP:
 
         return True, "OK"
 
-    def all_constraints_satisfied(self, assignment: Dict[int, str]) -> bool:
-        slot_counts: Dict[str, int] = {}
-        slot_durations: Dict[str, float] = {}
+    def all_constraints_satisfied(self, assignment: Dict[int, DomainValue]) -> bool:
+        slot_counts: Dict[DomainValue, int] = {}
+        slot_durations: Dict[DomainValue, float] = {}
         slot_limits = {"morning": 180, "afternoon": 300, "evening": 240}
         total_cost = 0.0
         total_time = 0.0
 
-        # Precompute actual slot limits dynamically based on attraction durations
-        actual_slot_limits = dict(slot_limits)
-        for aid, slot in assignment.items():
-            attr = ATTRACTION_MAP.get(aid)
-            if attr and slot in actual_slot_limits:
-                actual_slot_limits[slot] = max(actual_slot_limits[slot], attr.duration_min)
+        # Precompute actual slot limits dynamically based on attraction durations.
+        # Limits are keyed by full domain value, so for multi-day problems they
+        # apply independently to each (day, slot) pair.
+        actual_slot_limits: Dict[DomainValue, float] = {}
+        for aid, value in assignment.items():
+            attr = self.ctx.attraction_map.get(aid)
+            if attr is None:
+                continue
+            base_limit = slot_limits.get(self._value_slot(value))
+            if base_limit is None:
+                continue
+            actual_slot_limits[value] = max(
+                actual_slot_limits.get(value, base_limit), attr.duration_min
+            )
 
-        for aid, slot in assignment.items():
-            slot_counts[slot] = slot_counts.get(slot, 0) + 1
-            if slot_counts[slot] > 2:
+        for aid, value in assignment.items():
+            slot_counts[value] = slot_counts.get(value, 0) + 1
+            if slot_counts[value] > 2:
                 return False
 
-            attr = ATTRACTION_MAP.get(aid)
+            attr = self.ctx.attraction_map.get(aid)
             if attr is None:
                 continue
 
-            limit = actual_slot_limits.get(slot, 9999)
-            slot_durations[slot] = slot_durations.get(slot, 0.0) + attr.duration_min
-            if slot_durations[slot] > limit:
+            limit = actual_slot_limits.get(value, 9999)
+            slot_durations[value] = slot_durations.get(value, 0.0) + attr.duration_min
+            if slot_durations[value] > limit:
                 return False
 
             total_cost += attr.entry_cost
@@ -156,12 +235,16 @@ class TouristCSP:
 
         return total_cost <= self.budget and total_time <= self.max_time
 
-    def mrv(self, assignment: Dict[int, str], domains: Dict[int, List[str]]) -> int:
+    def mrv(
+        self,
+        assignment: Dict[int, DomainValue],
+        domains: Dict[int, List[DomainValue]],
+    ) -> int:
         unassigned = [v for v in self.variables if v not in assignment]
-        return min(unassigned, key=lambda v: len(domains.get(v, TIME_SLOTS)))
+        return min(unassigned, key=lambda v: len(domains.get(v, self._all_values())))
 
     def degree_heuristic(
-        self, assignment: Dict[int, str], domains: Dict[int, List[str]]
+        self, assignment: Dict[int, DomainValue], domains: Dict[int, List[DomainValue]]
     ) -> int:
         unassigned = [v for v in self.variables if v not in assignment]
         if not unassigned:
@@ -169,10 +252,10 @@ class TouristCSP:
 
         def degree(v: int) -> int:
             deg = 0
-            dom_v = set(domains.get(v, TIME_SLOTS))
+            dom_v = set(domains.get(v, self._all_values()))
             for u in unassigned:
                 if u != v:
-                    dom_u = set(domains.get(u, TIME_SLOTS))
+                    dom_u = set(domains.get(u, self._all_values()))
                     if dom_v.intersection(dom_u):
                         deg += 1
             return deg
@@ -180,22 +263,24 @@ class TouristCSP:
         return max(unassigned, key=degree)
 
     def mrv_with_degree(
-        self, assignment: Dict[int, str], domains: Dict[int, List[str]]
+        self, assignment: Dict[int, DomainValue], domains: Dict[int, List[DomainValue]]
     ) -> int:
         unassigned = [v for v in self.variables if v not in assignment]
         if not unassigned:
             raise ValueError("No unassigned variables")
-        min_remaining = min(len(domains.get(v, TIME_SLOTS)) for v in unassigned)
+        min_remaining = min(len(domains.get(v, self._all_values())) for v in unassigned)
         mrv_tied = [
-            v for v in unassigned if len(domains.get(v, TIME_SLOTS)) == min_remaining
+            v
+            for v in unassigned
+            if len(domains.get(v, self._all_values())) == min_remaining
         ]
 
         def degree(v: int) -> int:
             deg = 0
-            dom_v = set(domains.get(v, TIME_SLOTS))
+            dom_v = set(domains.get(v, self._all_values()))
             for u in unassigned:
                 if u != v:
-                    dom_u = set(domains.get(u, TIME_SLOTS))
+                    dom_u = set(domains.get(u, self._all_values()))
                     if dom_v.intersection(dom_u):
                         deg += 1
             return deg
@@ -203,31 +288,37 @@ class TouristCSP:
         return max(mrv_tied, key=degree)
 
     def lcv(
-        self, var: int, assignment: Dict[int, str], domains: Dict[int, List[str]]
-    ) -> List[str]:
-        def count_conflicts(slot: str) -> int:
-            assigned_count = sum(1 for s in assignment.values() if s == slot)
+        self,
+        var: int,
+        assignment: Dict[int, DomainValue],
+        domains: Dict[int, List[DomainValue]],
+    ) -> List[DomainValue]:
+        def count_conflicts(value: DomainValue) -> int:
+            assigned_count = sum(1 for v in assignment.values() if v == value)
             if assigned_count + 1 >= 2:
                 conflicts = 0
                 for other in self.variables:
                     if other == var or other in assignment:
                         continue
-                    if slot in domains.get(other, list(TIME_SLOTS)):
+                    if value in domains.get(other, self._all_values()):
                         conflicts += 1
                 return conflicts
             return 0
 
-        available = domains.get(var, list(TIME_SLOTS))
+        available = domains.get(var, self._all_values())
         return sorted(available, key=count_conflicts)
 
     def forward_check(
-        self, var: int, slot: str, domains: Dict[int, List[str]]
-    ) -> Optional[Dict[int, List[str]]]:
+        self,
+        var: int,
+        value: DomainValue,
+        domains: Dict[int, List[DomainValue]],
+    ) -> Optional[Dict[int, List[DomainValue]]]:
         new_domains = {k: list(v) for k, v in domains.items()}
-        new_domains[var] = [slot]
+        new_domains[var] = [value]
 
         assigned_to_slot = sum(
-            1 for d in new_domains.values() if len(d) == 1 and d[0] == slot
+            1 for d in new_domains.values() if len(d) == 1 and d[0] == value
         )
 
         if assigned_to_slot >= 2:
@@ -235,21 +326,25 @@ class TouristCSP:
                 if (
                     other != var
                     and len(new_domains.get(other, [])) > 1
-                    and slot in new_domains.get(other, [])
+                    and value in new_domains.get(other, [])
                 ):
-                    new_domains[other].remove(slot)
+                    new_domains[other].remove(value)
 
         if any(len(v) == 0 for v in new_domains.values()):
             return None
 
-        for s in TIME_SLOTS:
-            forced = sum(1 for d in new_domains.values() if len(d) == 1 and d[0] == s)
+        for candidate in self._all_values():
+            forced = sum(
+                1 for d in new_domains.values() if len(d) == 1 and d[0] == candidate
+            )
             if forced > 2:
                 return None
 
         return new_domains
 
-    def ac3(self, domains: Dict[int, List[str]]) -> Tuple[bool, Dict[int, List[str]]]:
+    def ac3(
+        self, domains: Dict[int, List[DomainValue]]
+    ) -> Tuple[bool, Dict[int, List[DomainValue]]]:
         new_domains = {k: list(v) for k, v in domains.items()}
 
         queue = []
@@ -314,12 +409,12 @@ class TouristCSP:
 
     def backtrack(
         self,
-        assignment: Dict[int, str],
-        domains: Dict[int, List[str]],
+        assignment: Dict[int, DomainValue],
+        domains: Dict[int, List[DomainValue]],
         use_mrv: bool = True,
         use_lcv: bool = True,
         use_forward_checking: bool = True,
-    ) -> Optional[Dict[int, str]]:
+    ) -> Optional[Dict[int, DomainValue]]:
         if len(assignment) == len(self.variables):
             if self.all_constraints_satisfied(assignment):
                 self._log("SOLUTION_FOUND", assignment=dict(assignment))
@@ -335,9 +430,13 @@ class TouristCSP:
         if use_lcv:
             values = self.lcv(var, assignment, domains)
         else:
-            values = domains.get(var, list(TIME_SLOTS))
+            values = domains.get(var, self._all_values())
 
-        attr_name = ATTRACTION_MAP[var].name if var in ATTRACTION_MAP else str(var)
+        attr_name = (
+            self.ctx.attraction_map[var].name
+            if var in self.ctx.attraction_map
+            else str(var)
+        )
         self._log(
             "TRY_VARIABLE",
             var=var,
@@ -346,24 +445,26 @@ class TouristCSP:
             values=values,
         )
 
-        for slot in values:
-            ok, reason = self.is_consistent(var, slot, assignment)
+        for value in values:
+            ok, reason = self.is_consistent(var, value, assignment)
             if not ok:
-                self._log("CONSTRAINT_FAIL", var=var, slot=slot, reason=reason)
+                self._log(
+                    "CONSTRAINT_FAIL", var=var, **self._trace_value(value), reason=reason
+                )
                 continue
 
-            assignment[var] = slot
+            assignment[var] = value
             self._log(
                 "ASSIGN",
                 var=var,
                 name=attr_name,
-                slot=slot,
+                **self._trace_value(value),
                 assignment_size=len(assignment),
             )
 
-            new_domains: Optional[Dict[int, List[str]]] = domains
+            new_domains: Optional[Dict[int, List[DomainValue]]] = domains
             if use_forward_checking:
-                new_domains = self.forward_check(var, slot, domains)
+                new_domains = self.forward_check(var, value, domains)
                 if new_domains is None:
                     del assignment[var]
                     self.backtracks += 1
@@ -380,7 +481,10 @@ class TouristCSP:
             del assignment[var]
             self.backtracks += 1
             self._log(
-                "BACKTRACK", var=var, slot=slot, reason="No solution found in subtree"
+                "BACKTRACK",
+                var=var,
+                **self._trace_value(value),
+                reason="No solution found in subtree",
             )
 
         return None
@@ -400,12 +504,14 @@ class TouristCSP:
         domains = {k: list(v) for k, v in self.domains.items()}
 
         total_cost = sum(
-            ATTRACTION_MAP[i].entry_cost for i in self.variables if i in ATTRACTION_MAP
+            self.ctx.attraction_map[i].entry_cost
+            for i in self.variables
+            if i in self.ctx.attraction_map
         )
         total_duration = sum(
-            ATTRACTION_MAP[i].duration_min
+            self.ctx.attraction_map[i].duration_min
             for i in self.variables
-            if i in ATTRACTION_MAP
+            if i in self.ctx.attraction_map
         )
 
         if total_cost > self.budget:
@@ -472,24 +578,27 @@ class TouristCSP:
                 "failure_reason": "No valid schedule found",
             }
 
-        schedule = {}
+        schedule: Dict[int, Dict[str, Any]] = {}
         total_cost = 0.0
         total_time = 0.0
-        for aid, slot in assignment.items():
-            attr = ATTRACTION_MAP.get(aid)
+        for aid, value in assignment.items():
+            attr = self.ctx.attraction_map.get(aid)
             if attr:
                 total_cost += attr.entry_cost
                 total_time += attr.duration_min
-                schedule[aid] = {
+                entry: Dict[str, Any] = {
                     "name": attr.name,
-                    "slot": slot,
+                    "slot": self._value_slot(value),
                     "entry_cost": attr.entry_cost,
                     "duration_min": attr.duration_min,
                     "category": attr.category,
                     "rating": attr.rating,
                 }
+                if self.days > 1:
+                    entry["day"] = self._value_day(value)
+                schedule[aid] = entry
 
-        return {
+        result: Dict[str, Any] = {
             "success": True,
             "schedule": schedule,
             "total_cost": round(total_cost, 2),
@@ -499,6 +608,10 @@ class TouristCSP:
             "constraint_checks": self.constraint_checks,
             "runtime_ms": round(runtime_ms, 3),
         }
+        if self.days > 1:
+            # Multi-day: keep the flat schedule above and add a per-day view.
+            result["days"] = _days_breakdown(assignment, schedule, self.days)
+        return result
 
 
 def min_conflicts(
@@ -507,15 +620,19 @@ def min_conflicts(
     max_time_min: float = 480.0,
     max_steps: int = 1000,
     seed: int = 42,
+    ctx: Optional[CityContext] = None,
+    days: int = 1,
 ) -> Dict[str, Any]:
+    days = _validate_days(days)
     start_time = time.perf_counter_ns()
     random.seed(seed)
+    amap = _resolve(ctx).attraction_map
 
     total_cost_check = sum(
-        ATTRACTION_MAP[i].entry_cost for i in attraction_ids if i in ATTRACTION_MAP
+        amap[i].entry_cost for i in attraction_ids if i in amap
     )
     total_time_check = sum(
-        ATTRACTION_MAP[i].duration_min for i in attraction_ids if i in ATTRACTION_MAP
+        amap[i].duration_min for i in attraction_ids if i in amap
     )
     if total_cost_check > budget_inr:
         trace = [
@@ -560,20 +677,38 @@ def min_conflicts(
 
     trace = []
 
-    def count_conflicts_for(aid: int, slot: str, assignment: Dict[int, str]) -> int:
+    # Domain values: plain slot names for a single day, (day_index, slot)
+    # pairs for multi-day problems. Per-slot conflicts below compare full
+    # values, so they apply independently per day; budget and time stay global.
+    values: List[DomainValue] = (
+        list(TIME_SLOTS)
+        if days == 1
+        else [(d, s) for d in range(days) for s in TIME_SLOTS]
+    )
+
+    def value_slot(value: DomainValue) -> str:
+        return value if days == 1 else value[1]  # type: ignore[index]
+
+    def value_day(value: DomainValue) -> int:
+        return 1 if days == 1 else value[0] + 1  # type: ignore[index]
+
+    def count_conflicts_for(
+        aid: int, value: DomainValue, assignment: Dict[int, DomainValue]
+    ) -> int:
         conflicts = 0
-        attr = ATTRACTION_MAP.get(aid)
+        attr = amap.get(aid)
         if attr is None:
             return 999
 
         slot_count = sum(
             1
-            for other_id, other_slot in assignment.items()
-            if other_id != aid and other_slot == slot
+            for other_id, other_value in assignment.items()
+            if other_id != aid and other_value == value
         )
         if slot_count >= 2:
             conflicts += slot_count - 1
 
+        slot = value_slot(value)
         s_start, s_end = SLOT_HOURS[slot]
         open_overlap = min(attr.closing_time, s_end) - max(attr.opening_time, s_start)
         if open_overlap < 0.5:
@@ -583,23 +718,23 @@ def min_conflicts(
         limit = slot_limits.get(slot, 9999)
         actual_limit = max(limit, attr.duration_min)
         slot_total_duration = sum(
-            ATTRACTION_MAP[i].duration_min
-            for i, s in assignment.items()
-            if s == slot and i != aid and i in ATTRACTION_MAP
+            amap[i].duration_min
+            for i, v in assignment.items()
+            if v == value and i != aid and i in amap
         )
         if slot_total_duration + attr.duration_min > actual_limit:
             conflicts += 2
 
         return conflicts
 
-    def total_conflicts(assignment: Dict[int, str]) -> int:
+    def total_conflicts(assignment: Dict[int, DomainValue]) -> int:
         return sum(
-            count_conflicts_for(aid, slot, assignment)
-            for aid, slot in assignment.items()
+            count_conflicts_for(aid, value, assignment)
+            for aid, value in assignment.items()
         )
 
-    assignment: Dict[int, str] = {
-        aid: random.choice(TIME_SLOTS) for aid in attraction_ids
+    assignment: Dict[int, DomainValue] = {
+        aid: random.choice(values) for aid in attraction_ids
     }
     trace.append(
         {
@@ -621,47 +756,52 @@ def min_conflicts(
         ]
 
         var = random.choice(conflicted)
-        best_slot = min(
-            TIME_SLOTS, key=lambda s: count_conflicts_for(var, s, assignment)
+        best_value = min(
+            values, key=lambda v: count_conflicts_for(var, v, assignment)
         )
-        old_slot = assignment[var]
-        assignment[var] = best_slot
+        old_value = assignment[var]
+        assignment[var] = best_value
 
-        trace.append(
-            {
-                "step": step,
-                "action": "REASSIGN",
-                "var": var,
-                "name": ATTRACTION_MAP[var].name if var in ATTRACTION_MAP else str(var),
-                "old_slot": old_slot,
-                "slot": best_slot,
-                "conflicts_after": total_conflicts(assignment),
-            }
-        )
+        step_entry: Dict[str, Any] = {
+            "step": step,
+            "action": "REASSIGN",
+            "var": var,
+            "name": amap[var].name if var in amap else str(var),
+            "old_slot": value_slot(old_value),
+            "slot": value_slot(best_value),
+            "conflicts_after": total_conflicts(assignment),
+        }
+        if days > 1:
+            step_entry["old_day"] = value_day(old_value)
+            step_entry["day"] = value_day(best_value)
+        trace.append(step_entry)
 
     final_conflicts = total_conflicts(assignment)
     success = final_conflicts == 0
 
-    schedule = {}
+    schedule: Dict[int, Dict[str, Any]] = {}
     total_cost = 0.0
     total_time = 0.0
-    for aid, slot in assignment.items():
-        attr = ATTRACTION_MAP.get(aid)
+    for aid, value in assignment.items():
+        attr = amap.get(aid)
         if attr:
             total_cost += attr.entry_cost
             total_time += attr.duration_min
-            schedule[aid] = {
+            info: Dict[str, Any] = {
                 "name": attr.name,
-                "slot": slot,
+                "slot": value_slot(value),
                 "entry_cost": attr.entry_cost,
                 "duration_min": attr.duration_min,
                 "category": attr.category,
                 "rating": attr.rating,
             }
+            if days > 1:
+                info["day"] = value_day(value)
+            schedule[aid] = info
 
     runtime_ms = (time.perf_counter_ns() - start_time) / 1e6
 
-    return {
+    result: Dict[str, Any] = {
         "algorithm": "min_conflicts",
         "success": success,
         "schedule": schedule,
@@ -675,6 +815,10 @@ def min_conflicts(
             f"Failed with {final_conflicts} conflicts" if not success else None
         ),
     }
+    if days > 1:
+        # Multi-day: keep the flat schedule above and add a per-day view.
+        result["days"] = _days_breakdown(assignment, schedule, days)
+    return result
 
 
 if __name__ == "__main__":

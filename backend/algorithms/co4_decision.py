@@ -2,6 +2,7 @@ from __future__ import annotations
 from backend.data.hyderabad_attractions import (
     ATTRACTION_MAP,
 )
+from backend.data.city_context import CityContext, get_context
 import sys
 import os
 import math
@@ -9,6 +10,10 @@ import time
 from typing import List, Dict, Optional, Any
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _resolve(ctx: Optional[CityContext]) -> CityContext:
+    return ctx if ctx is not None else get_context("hyderabad")
 
 
 class UtilityFunction:
@@ -22,6 +27,7 @@ class UtilityFunction:
         preferred_categories: Optional[List[str]] = None,
         budget_inr: float = 2000.0,
         max_time_min: float = 480.0,
+        ctx: Optional[CityContext] = None,
     ):
         total = w_rating + w_cost + w_time + w_pref + w_crowd
         self.w_rating = w_rating / total
@@ -32,6 +38,7 @@ class UtilityFunction:
         self.preferred_categories = preferred_categories or []
         self.budget = budget_inr
         self.max_time = max_time_min
+        self.ctx = _resolve(ctx)
 
     def evaluate(
         self,
@@ -43,7 +50,11 @@ class UtilityFunction:
         if not path:
             return {"utility": 0.0, "components": {}}
 
-        attrs = [ATTRACTION_MAP[i] for i in path if i in ATTRACTION_MAP]
+        attrs = [
+            self.ctx.attraction_map[i]
+            for i in path
+            if i in self.ctx.attraction_map
+        ]
 
         avg_rating = sum(a.rating for a in attrs) / len(attrs) if attrs else 0
         rating_score = avg_rating / 5.0
@@ -135,7 +146,11 @@ def eval_fn(
     if not node.collected:
         return 0.0
 
-    attrs = [ATTRACTION_MAP[i] for i in node.collected if i in ATTRACTION_MAP]
+    attrs = [
+        utility_fn.ctx.attraction_map[i]
+        for i in node.collected
+        if i in utility_fn.ctx.attraction_map
+    ]
     total_cost = sum(a.entry_cost for a in attrs)
     total_time = sum(a.duration_min for a in attrs)
 
@@ -161,6 +176,7 @@ class MinimaxSolver:
     ):
         self.attractions = attractions
         self.utility_fn = utility_fn
+        self.ctx = utility_fn.ctx
         self.depth_limit = depth_limit
         self.budget = budget_inr
         self.max_time = max_time_min
@@ -214,8 +230,11 @@ class MinimaxSolver:
             remaining = sorted(
                 remaining,
                 key=lambda x: (
-                    (ATTRACTION_MAP[x].rating, -ATTRACTION_MAP[x].entry_cost)
-                    if x in ATTRACTION_MAP
+                    (
+                        self.ctx.attraction_map[x].rating,
+                        -self.ctx.attraction_map[x].entry_cost,
+                    )
+                    if x in self.ctx.attraction_map
                     else (0.0, 0.0)
                 ),
                 reverse=True,
@@ -229,7 +248,7 @@ class MinimaxSolver:
                     is_max=False,
                     depth=node.depth + 1,
                     parent=node,
-                    action_taken=f"VISIT_{ATTRACTION_MAP[choice].name if choice in ATTRACTION_MAP else choice}",
+                    action_taken=f"VISIT_{self.ctx.attraction_map[choice].name if choice in self.ctx.attraction_map else choice}",
                 )
                 node.children.append(child)
 
@@ -286,8 +305,8 @@ class MinimaxSolver:
                     depth=node.depth + 1,
                     parent=node,
                     action_taken=(
-                        f"DISRUPT_{ATTRACTION_MAP[disruption].name}"
-                        if disruption and disruption in ATTRACTION_MAP
+                        f"DISRUPT_{self.ctx.attraction_map[disruption].name}"
+                        if disruption and disruption in self.ctx.attraction_map
                         else "NO_DISRUPTION"
                     ),
                 )
@@ -356,10 +375,10 @@ class MinimaxSolver:
         return {
             "minimax_value": round(minimax_value, 4),
             "optimal_first_choice": (
-                ATTRACTION_MAP[best_child.collected[-1]].name
+                self.ctx.attraction_map[best_child.collected[-1]].name
                 if best_child
                 and best_child.collected
-                and best_child.collected[-1] in ATTRACTION_MAP
+                and best_child.collected[-1] in self.ctx.attraction_map
                 else "None"
             ),
             "optimal_collected": best_child.collected if best_child else [],
@@ -378,9 +397,10 @@ def expected_utility(
 ) -> Dict[str, Any]:
     trace = []
     results = []
+    amap = utility_fn.ctx.attraction_map
 
     for aid in attraction_ids:
-        attr = ATTRACTION_MAP.get(aid)
+        attr = amap.get(aid)
         if attr is None:
             continue
 
@@ -477,7 +497,10 @@ def policy_selection(
     return {"policy": "no_routes", "utility": 0.0, "trace": trace}
 
 
-def multi_agent_negotiate(candidate_routes: List[Dict[str, Any]]) -> Dict[str, Any]:
+def multi_agent_negotiate(
+    candidate_routes: List[Dict[str, Any]],
+    ctx: Optional[CityContext] = None,
+) -> Dict[str, Any]:
     # Define the 3 conflicting agents
     agents = {
         "Alice (Backpacker)": UtilityFunction(
@@ -487,6 +510,7 @@ def multi_agent_negotiate(candidate_routes: List[Dict[str, Any]]) -> Dict[str, A
             w_pref=0.1,
             w_crowd=0.2,
             preferred_categories=["nature", "religious"],
+            ctx=ctx,
         ),
         "Bob (Luxury Historian)": UtilityFunction(
             w_rating=0.4,
@@ -495,6 +519,7 @@ def multi_agent_negotiate(candidate_routes: List[Dict[str, Any]]) -> Dict[str, A
             w_pref=0.4,
             w_crowd=0.0,
             preferred_categories=["historical", "museum"],
+            ctx=ctx,
         ),
         "Charlie (Impatient)": UtilityFunction(
             w_rating=0.2,
@@ -503,6 +528,7 @@ def multi_agent_negotiate(candidate_routes: List[Dict[str, Any]]) -> Dict[str, A
             w_pref=0.1,
             w_crowd=0.0,
             preferred_categories=["entertainment", "modern"],
+            ctx=ctx,
         ),
     }
 

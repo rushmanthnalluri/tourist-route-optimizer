@@ -4,6 +4,7 @@ import L from 'leaflet'
 import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import iconUrl from 'leaflet/dist/images/marker-icon.png'
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
+import { useApp } from '../context/AppContext'
 
 delete L.Icon.Default.prototype._getIconUrl
 L.Icon.Default.mergeOptions({ iconRetinaUrl, iconUrl, shadowUrl })
@@ -64,10 +65,28 @@ function FitBounds({ positions }) {
   return null
 }
 
+const DEFAULT_CENTRE = [17.385, 78.4867] // Hyderabad — fallback until city metadata loads
+
 export default function MapView({
   attractions, routePath = [], startId, goalIds = [], mapPickActive = false, onMapPick,
 }) {
-  const HYD_CENTRE = [17.385, 78.4867]
+  const { cities, selectedCity, tripPlan } = useApp()
+  const cityList = Array.isArray(cities) ? cities : []
+  const cityKey = selectedCity || 'hyderabad'
+  const activeCity = cityList.find(c => c.key === cityKey)
+  const centre = activeCity ? [activeCity.center_lat, activeCity.center_lng] : DEFAULT_CENTRE
+
+  // Multi-city trip legs — dashed straight lines between the two city centres.
+  const tripLegLines = (Array.isArray(tripPlan?.legs) ? tripPlan.legs : [])
+    .map(leg => {
+      const from = cityList.find(c => c.key === leg?.from_city)
+      const to = cityList.find(c => c.key === leg?.to_city)
+      if (!from || !to) return null
+      const positions = [[from.center_lat, from.center_lng], [to.center_lat, to.center_lng]]
+      if (positions.flat().some(v => !Number.isFinite(v))) return null
+      return { key: `${leg.from_city}->${leg.to_city}`, positions }
+    })
+    .filter(Boolean)
 
   const routeAttrs = routePath.length > 0
     ? routePath.map(id => displayAttraction(id, attractions, startId, goalIds)).filter(Boolean)
@@ -113,7 +132,8 @@ export default function MapView({
 
   return (
     <MapContainer
-      center={HYD_CENTRE}
+      key={cityKey}
+      center={centre}
       zoom={12}
       style={{ width: '100%', height: '100%', borderRadius: isMobile ? '0' : '0.75rem', touchAction: 'pan-x pan-y' }}
       zoomControl={!isMobile}
@@ -139,6 +159,10 @@ export default function MapView({
       {hasFullRoute && roadCoords.length >= 2 && (
         <Polyline positions={roadCoords} color="#4f46e5" weight={isMobile ? 4 : 5} opacity={0.9} className="animated-path" />
       )}
+
+      {tripLegLines.map(l => (
+        <Polyline key={l.key} positions={l.positions} color="#0ea5e9" weight={isMobile ? 3 : 4} opacity={0.85} dashArray="6 8" />
+      ))}
 
       {routeAttrs.map((a, idx) => {
         const isStart = a.id === startId

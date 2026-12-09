@@ -10,9 +10,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['*.png', '*.jpg', '*.webp'],
       manifest: {
-        name: 'Hyderabad Tourist Route Optimizer',
-        short_name: 'Route Optimizer',
-        description: 'AI-powered route planner for Hyderabad attractions using Search, CSP, Decision Theory & Probabilistic Reasoning',
+        name: 'YatraAI — AI Travel Planner for India',
+        short_name: 'YatraAI',
+        description: 'AI-powered travel planner for cities across India using Search, CSP, Decision Theory & Probabilistic Reasoning',
         theme_color: '#4f46e5',
         background_color: '#ffffff',
         display: 'standalone',
@@ -46,6 +46,8 @@ export default defineConfig({
   },
   server: {
     port: parseInt(process.env.VITE_PORT || '5173', 10),
+    // Allow external tunnel hosts (e.g. *.trycloudflare.com) when sharing a dev server
+    allowedHosts: process.env.VITE_ALLOWED_HOSTS ? process.env.VITE_ALLOWED_HOSTS.split(',') : undefined,
     proxy: {
       '/api': { target: process.env.VITE_API_TARGET || 'http://127.0.0.1:8000', changeOrigin: true }
     },

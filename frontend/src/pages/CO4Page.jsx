@@ -3,7 +3,16 @@ import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer } fro
 import PageLayout from '../components/PageLayout'
 import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
-import { Scale, Swords, CloudRain, Users } from 'lucide-react'
+import { MODULES } from '../utils/brand'
+import { Scale, Swords, CloudRain, Users, ChevronDown } from 'lucide-react'
+
+// Map backend failure reasons / caught errors to traveler-friendly text.
+function mapFriendlyError(raw) {
+  const msg = String(raw || '').toLowerCase()
+  if (msg.includes('budget') || msg.includes('cost')) return 'This plan exceeds your budget. Try raising the budget or removing some places.'
+  if (msg.includes('schedule') || msg.includes('slot') || msg.includes('constraint') || msg.includes('time') || msg.includes('ac-3')) return "We couldn't create a schedule that fits your selected time and places. Try fewer places or increase your trip time."
+  return 'Something went wrong talking to the planner. Please try again.'
+}
 
 const CATEGORIES = ['historical', 'nature', 'religious', 'museum', 'entertainment', 'cultural', 'shopping', 'modern']
 
@@ -21,41 +30,42 @@ export default function CO4Page() {
   const [minimaxResult, setMinimaxResult] = useState(null)
   const [euResult, setEuResult] = useState(null)
   const [negResult, setNegResult] = useState(null)
+  const [showHowItWorks, setShowHowItWorks] = useState(false)
 
   useEffect(() => { if (liveEnv && liveEnv.prob_rain !== undefined) setRainProb(liveEnv.prob_rain) }, [liveEnv])
 
   function toggleCat(cat) { setPrefCats(c => c.includes(cat) ? c.filter(x => x !== cat) : [...c, cat]) }
 
   async function runUtility() {
-    if (!routePath.length) { setStatus('Run a search first (CO2)'); return }
+    if (!routePath.length) { setStatus(`Run a route search first (${MODULES.co2.label})`); return }
     setLoading(true); setStatus('Computing utility...')
     try {
       const data = await api.computeUtility({ path: resolveRoutingIds(routePath), total_cost: totalCost, total_time_min: totalTime, time_slot: timeSlot, preferred_categories: prefCats, budget_inr: budget, max_time_min: maxTime })
       setUtilResult(data)
       setStatus(`Utility: ${data.utility?.toFixed(4)}`)
-    } catch { setStatus('Error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
   async function runMinimax() {
-    if (!routePath.length) { setStatus('Run a search first (CO2)'); return }
+    if (!routePath.length) { setStatus(`Run a route search first (${MODULES.co2.label})`); return }
     setLoading(true); setStatus('Running Minimax + Alpha-Beta...')
     try {
       const data = await api.runMinimax({ attractions: resolveRoutingIds(routePath), depth_limit: depthLimit, budget_inr: budget, max_time_min: maxTime, preferred_categories: prefCats })
       setMinimaxResult(data)
       setStatus(`Minimax: value=${data.minimax_value}, pruned=${data.nodes_pruned}`)
-    } catch { setStatus('Error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
   async function runEU() {
-    if (!routePath.length) { setStatus('Run a search first (CO2)'); return }
+    if (!routePath.length) { setStatus(`Run a route search first (${MODULES.co2.label})`); return }
     setLoading(true); setStatus('Computing expected utility...')
     try {
       const data = await api.expectedUtility({ attraction_ids: resolveRoutingIds(routePath), weather_prob_rain: rainProb, preferred_categories: prefCats, budget_inr: budget, max_time_min: maxTime })
       setEuResult(data)
       setStatus('Expected utility computed')
-    } catch { setStatus('Error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
@@ -64,7 +74,7 @@ export default function CO4Page() {
     const resolvedGoalIds = resolveRoutingIds(goalIds)
     if (!resolvedGoalIds.length) { setStatus('Select at least 1 routable goal on the Home page'); return }
     if (resolvedGoalIds.length > 8) { setStatus('Negotiation is limited to 8 goals max (compare-all limit).'); return }
-    setLoading(true); setStatus('Generating candidate routes from CO2 algorithms...')
+    setLoading(true); setStatus(`Generating candidate routes from ${MODULES.co2.label} algorithms...`)
     try {
       const compareData = await api.compareSearch({ start_id: resolveRoutingId(startId), goal_ids: resolvedGoalIds, budget_inr: budget, max_time_min: maxTime, cost_mode: 'distance' })
       const candidate_routes = Object.entries(compareData.comparison || {}).map(([alg, res]) => ({ algorithm: alg, path: res.path, total_cost: res.total_cost, total_time_min: res.total_time_min })).filter(r => r.path && r.path.length > 0)
@@ -75,7 +85,7 @@ export default function CO4Page() {
       setStatus(`Negotiation complete! Winning route: ${negData.winning_route?.algorithm}`)
     } catch (e) {
       console.error(e)
-      setStatus('Error during negotiation')
+      setStatus(mapFriendlyError(e?.message))
     }
     setLoading(false)
   }
@@ -91,14 +101,7 @@ export default function CO4Page() {
   const hasRoute = routePath.length > 0
 
   return (
-    <PageLayout title="CO4 — Decision Theory" subtitle="Utility · Minimax · Alpha-Beta · Expected Utility · Nash Bargaining" accentClass="text-amber-700">
-      <div className="co-banner bg-amber-50 border-amber-200 text-amber-800">
-        <strong>Decision Theory</strong> — Utility function U(route) combines rating,
-        cost efficiency, time efficiency, category preference, and crowd penalty.
-        Minimax models tourist (MAX) vs. nature (MIN). Alpha-Beta pruning cuts
-        irrelevant branches. Expected utility handles weather uncertainty.
-      </div>
-
+    <PageLayout title={MODULES.co4.label} subtitle="Compares your options and picks the best plan for you" accentClass="text-amber-700">
       <div className="card p-4 space-y-3">
         <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Common Configuration</p>
         <div>
@@ -125,7 +128,7 @@ export default function CO4Page() {
         </div>
         {!hasRoute && (
           <div className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-            Run a search algorithm on the CO2 page first to get a route
+            Run a route search on the {MODULES.co2.label} page first to get a route
           </div>
         )}
       </div>
@@ -173,7 +176,6 @@ export default function CO4Page() {
           <Swords size={16} />
           <span className="text-sm font-bold">2. Minimax + Alpha-Beta Pruning</span>
         </div>
-        <p className="text-xs text-gray-500">Tourist (MAX) selects best attraction vs. Nature (MIN) that disrupts with crowds/weather.</p>
         <div>
           <div className="flex justify-between items-center mb-1">
             <div className="text-xs font-medium text-gray-500 block">Depth Limit: {depthLimit}</div>
@@ -210,7 +212,6 @@ export default function CO4Page() {
           <CloudRain size={16} />
           <span className="text-sm font-bold">3. Expected Utility (Weather Uncertainty)</span>
         </div>
-        <p className="text-xs text-gray-500">EU = P(sunny) · U(sunny) + P(rain) · U(rain). Uses Bayesian probability from CO5.</p>
         <div>
           <div className="flex justify-between text-xs font-medium text-gray-500 mb-1">
             <span>Probability of Rain: {(rainProb * 100).toFixed(0)}%</span>
@@ -298,6 +299,31 @@ export default function CO4Page() {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="card p-4">
+        <button type="button" onClick={() => setShowHowItWorks(v => !v)}
+          className="w-full flex items-center justify-between gap-2 text-sm font-bold text-gray-700 touch-target min-h-[44px]">
+          <span>How does this work?</span>
+          <ChevronDown size={16} className={`shrink-0 transition-transform ${showHowItWorks ? 'rotate-180' : ''}`} />
+        </button>
+        <div className={showHowItWorks ? 'mt-3 space-y-3' : 'hidden'}>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{MODULES.co4.tech}</p>
+          <div className="co-banner bg-amber-50 border-amber-200 text-amber-800">
+            <strong>Decision Theory</strong> — Utility function U(route) combines rating,
+            cost efficiency, time efficiency, category preference, and crowd penalty.
+            Minimax models tourist (MAX) vs. nature (MIN). Alpha-Beta pruning cuts
+            irrelevant branches. Expected utility handles weather uncertainty.
+          </div>
+          <div className="co-banner bg-amber-50 border-amber-200 text-amber-800">
+            <strong>Minimax</strong> — Tourist (MAX) selects best attraction vs. Nature (MIN)
+            that disrupts with crowds/weather.
+          </div>
+          <div className="co-banner bg-amber-50 border-amber-200 text-amber-800">
+            <strong>Expected Utility</strong> — EU = P(sunny) · U(sunny) + P(rain) · U(rain).
+            Uses Bayesian probability from {MODULES.co5.label}.
+          </div>
+        </div>
       </div>
     </PageLayout>
   )

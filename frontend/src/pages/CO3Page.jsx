@@ -3,7 +3,16 @@ import PageLayout from '../components/PageLayout'
 import TraceViewer from '../components/TraceViewer'
 import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
-import { Calendar, AlertTriangle, CheckCircle } from 'lucide-react'
+import { MODULES } from '../utils/brand'
+import { Calendar, AlertTriangle, CheckCircle, ChevronDown } from 'lucide-react'
+
+// Map backend failure reasons / caught errors to traveler-friendly text.
+function mapFriendlyError(raw) {
+  const msg = String(raw || '').toLowerCase()
+  if (msg.includes('budget') || msg.includes('cost')) return 'This plan exceeds your budget. Try raising the budget or removing some places.'
+  if (msg.includes('schedule') || msg.includes('slot') || msg.includes('constraint') || msg.includes('time') || msg.includes('ac-3')) return "We couldn't create a schedule that fits your selected time and places. Try fewer places or increase your trip time."
+  return 'Something went wrong talking to the planner. Please try again.'
+}
 
 const SLOT_COLORS = {
   morning: 'bg-amber-50 border-amber-200 text-amber-700',
@@ -22,13 +31,14 @@ export default function CO3Page() {
   const [useFC, setUseFC] = useState(true)
   const [useAC3, setUseAC3] = useState(true)
   const [result, setResult] = useState(null)
+  const [showHowItWorks, setShowHowItWorks] = useState(false)
 
   async function runCSP() {
     if (startId === null || startId === undefined) { setStatus('Select Start on the Home page first'); return }
     if (!goalIds.length) { setStatus('Select at least 1 goal on the Home page'); return }
     const ids = resolveRoutingIds(goalIds)
     if (!ids.length) { setStatus('No routable goals selected'); return }
-    setLoading(true); setStatus('Running CSP...')
+    setLoading(true); setStatus('Building your schedule...')
     try {
       const data = await api.scheduleCSP({ attraction_ids: ids, budget_inr: budget, max_time_min: maxTime, algorithm, use_mrv: useMRV, use_lcv: useLCV, use_forward_checking: useFC, use_ac3: useAC3 })
       setResult(data)
@@ -37,8 +47,8 @@ export default function CO3Page() {
         const path = Object.entries(data.schedule).sort(([, a], [, b]) => (SLOT_ORDER[a.slot] ?? 99) - (SLOT_ORDER[b.slot] ?? 99)).map(([id]) => Number(id))
         setRoutePath(path); setTraceSteps(data.trace || [])
       }
-      setStatus(data.success ? `CSP — schedule found (${data.backtracks || 0} backtracks)` : `CSP failed — ${data.failure_reason}`)
-    } catch (e) { setStatus('Error') }
+      setStatus(data.success ? `Schedule found (${data.backtracks || 0} backtracks)` : mapFriendlyError(data.failure_reason))
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
@@ -49,15 +59,7 @@ export default function CO3Page() {
   })
 
   return (
-    <PageLayout title="CO3 — CSP Scheduling" subtitle="Backtracking · AC-3 · MRV · LCV · Forward Checking · Min-Conflicts" accentClass="text-emerald-700">
-      <div className="co-banner bg-emerald-50 border-emerald-200 text-emerald-800">
-        <strong>CSP Modeling</strong> — Variables: attractions. Domains: time slots
-        (morning / afternoon / evening). Constraints: budget ≤ cap, time ≤ cap,
-        opening hours, unique slot assignment. Heuristics: MRV (fewest values),
-        Degree (most constraints), LCV (least constraining value).
-        Propagation: Forward Checking, AC-3 (arc consistency).
-      </div>
-
+    <PageLayout title={MODULES.co3.label} subtitle="Fits your chosen places into morning, afternoon and evening slots" accentClass="text-emerald-700">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Algorithm</p>
         <div className="grid grid-cols-2 gap-2">
@@ -157,17 +159,36 @@ export default function CO3Page() {
               <div className="flex items-center gap-2 text-red-600 font-bold text-sm mb-1">
                 <AlertTriangle size={16} /> No Schedule Found
               </div>
-              <p className="text-xs text-red-500">{result.failure_reason}</p>
-              <p className="text-xs text-gray-500 mt-1">
-                Try increasing budget/time or selecting fewer attractions.
-                {result.failed_constraint && <span className="block mt-1 font-mono text-red-400">Last failed constraint: {result.failed_constraint}</span>}
-              </p>
+              <p className="text-xs text-red-500">{mapFriendlyError(result.failure_reason)}</p>
+              {result.failed_constraint && (
+                <p className="text-xs text-gray-500 mt-1">
+                  <span className="block mt-1 font-mono text-red-400">Last failed constraint: {result.failed_constraint}</span>
+                </p>
+              )}
             </div>
           )}
 
           {result.trace && <TraceViewer trace={result.trace} title="CSP Trace" routePath={routePath} attractions={attractions} />}
         </div>
       )}
+
+      <div className="card p-4">
+        <button type="button" onClick={() => setShowHowItWorks(v => !v)}
+          className="w-full flex items-center justify-between gap-2 text-sm font-bold text-gray-700 touch-target min-h-[44px]">
+          <span>How does this work?</span>
+          <ChevronDown size={16} className={`shrink-0 transition-transform ${showHowItWorks ? 'rotate-180' : ''}`} />
+        </button>
+        <div className={showHowItWorks ? 'mt-3 space-y-3' : 'hidden'}>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{MODULES.co3.tech}</p>
+          <div className="co-banner bg-emerald-50 border-emerald-200 text-emerald-800">
+            <strong>CSP Modeling</strong> — Variables: attractions. Domains: time slots
+            (morning / afternoon / evening). Constraints: budget ≤ cap, time ≤ cap,
+            opening hours, unique slot assignment. Heuristics: MRV (fewest values),
+            Degree (most constraints), LCV (least constraining value).
+            Propagation: Forward Checking, AC-3 (arc consistency).
+          </div>
+        </div>
+      </div>
     </PageLayout>
   )
 }

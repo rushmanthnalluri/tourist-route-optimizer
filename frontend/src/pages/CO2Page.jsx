@@ -4,7 +4,16 @@ import PageLayout from '../components/PageLayout'
 import TraceViewer from '../components/TraceViewer'
 import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
-import { Cpu, Route, DollarSign, Clock, GitCompare } from 'lucide-react'
+import { MODULES } from '../utils/brand'
+import { Cpu, Route, DollarSign, Clock, GitCompare, ChevronDown } from 'lucide-react'
+
+// Map backend failure reasons / caught errors to traveler-friendly text.
+function mapFriendlyError(raw) {
+  const msg = String(raw || '').toLowerCase()
+  if (msg.includes('budget') || msg.includes('cost')) return 'This plan exceeds your budget. Try raising the budget or removing some places.'
+  if (msg.includes('schedule') || msg.includes('slot') || msg.includes('constraint') || msg.includes('time') || msg.includes('ac-3')) return "We couldn't create a schedule that fits your selected time and places. Try fewer places or increase your trip time."
+  return 'Something went wrong talking to the planner. Please try again.'
+}
 
 const ALGORITHMS = [
   { id: 'astar',   label: 'A*',       color: '#f97316', bg: 'bg-orange-500' },
@@ -37,6 +46,7 @@ export default function CO2Page() {
   const [maxTime, setMaxTime] = useState(400)
   const [result, setResult] = useState(null)
   const [profile, setProfile] = useState(null)
+  const [showHowItWorks, setShowHowItWorks] = useState(false)
 
   const bestAlgorithm = useMemo(() => {
     if (!profile) return null
@@ -59,7 +69,7 @@ export default function CO2Page() {
       setResult(data)
       if (data.success && data.path) { setRoutePath(data.path); setTraceSteps(data.trace || []); setStatus(`${String(algorithm || 'astar').toUpperCase()} — ${data.path.length} stops, ${data.nodes_expanded} expanded`) }
       else { setStatus('No path found — try relaxing budget/time') }
-    } catch (e) { setStatus('Backend error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
@@ -75,20 +85,14 @@ export default function CO2Page() {
       const successCount = Object.values(comparison).filter(d => d.success).length
       if (successCount > 0) { setStatus(`Comparison done — ${successCount} algorithm${successCount === 1 ? '' : 's'} found a route`) }
       else { setStatus('No algorithm found a route — increase budget/time or remove distant expensive goals') }
-    } catch (e) { setStatus('Error') }
+    } catch (e) { setStatus(mapFriendlyError(e?.message)) }
     setLoading(false)
   }
 
   const chartData = useMemo(() => profile ? Object.entries(profile).map(([alg, d]) => ({ alg, expanded: d.nodes_expanded, time: d.runtime_ms, dist: d.total_distance_km, success: d.success })) : [], [profile])
 
   return (
-    <PageLayout title="CO2 — Search Algorithms" subtitle="BFS · DFS · UCS · A* · Greedy · IDA*" accentClass="text-blue-700">
-      <div className="co-banner bg-blue-50 border-blue-200 text-blue-800">
-        <strong>Search Algorithms</strong> — BFS ensures completeness, UCS finds min-cost,
-        A* (f=g+h) is optimally efficient with an admissible heuristic,
-        Greedy (f=h) is fast but not optimal, IDA* is memory-bounded.
-      </div>
-
+    <PageLayout title={MODULES.co2.label} subtitle="Finds the best route between the places you pick" accentClass="text-blue-700">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Algorithm</p>
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
@@ -224,7 +228,7 @@ export default function CO2Page() {
                     <div className="text-right">{success ? `${d.total_distance_km?.toFixed(2)} km` : '—'}</div>
                     <div className="text-right">{d.runtime_ms?.toFixed(1)} ms</div>
                     <div className="text-right">{success && d.optimality_gap_pct != null ? `${d.optimality_gap_pct}%` : '—'}</div>
-                    <div className="text-left text-gray-400 md:pl-2">{success ? 'Route found' : (d.failure_reason || 'No path within constraints')}</div>
+                    <div className="text-left text-gray-400 md:pl-2">{success ? 'Route found' : mapFriendlyError(d.failure_reason)}</div>
                   </div>
                 )
               })}
@@ -236,6 +240,22 @@ export default function CO2Page() {
       {result?.trace?.length > 0 && (
         <TraceViewer trace={result.trace} title={`${String(algorithm || 'astar').toUpperCase()} Trace`} routePath={routePath} attractions={attractions} />
       )}
+
+      <div className="card p-4">
+        <button type="button" onClick={() => setShowHowItWorks(v => !v)}
+          className="w-full flex items-center justify-between gap-2 text-sm font-bold text-gray-700 touch-target min-h-[44px]">
+          <span>How does this work?</span>
+          <ChevronDown size={16} className={`shrink-0 transition-transform ${showHowItWorks ? 'rotate-180' : ''}`} />
+        </button>
+        <div className={showHowItWorks ? 'mt-3 space-y-3' : 'hidden'}>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{MODULES.co2.tech}</p>
+          <div className="co-banner bg-blue-50 border-blue-200 text-blue-800">
+            <strong>Search Algorithms</strong> — BFS ensures completeness, UCS finds min-cost,
+            A* (f=g+h) is optimally efficient with an admissible heuristic,
+            Greedy (f=h) is fast but not optimal, IDA* is memory-bounded.
+          </div>
+        </div>
+      </div>
     </PageLayout>
   )
 }

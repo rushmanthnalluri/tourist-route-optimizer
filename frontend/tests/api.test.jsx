@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => {
   mockAxiosRetry.exponentialDelay = vi.fn();
   mockAxiosRetry.isNetworkOrIdempotentRequestError = vi.fn().mockReturnValue(false);
 
-  return { mockCreate, mockUse, mockAxiosRetry };
+  return { mockCreate, mockUse, mockAxiosRetry, mockGet, mockPost };
 });
 
 vi.mock('axios', () => {
@@ -42,6 +42,8 @@ describe('api.js', () => {
   it('calls all endpoints correctly', async () => {
     expect(await api.getAttractions()).toBe('get_data');
     expect(await api.getGraph()).toBe('get_data');
+    expect(await api.getCities()).toBe('get_data');
+    expect(await api.getStates()).toBe('get_data');
     expect(await api.runSearch({})).toBe('post_data');
     expect(await api.compareSearch({})).toBe('post_data');
     expect(await api.scheduleCSP({})).toBe('post_data');
@@ -52,6 +54,54 @@ describe('api.js', () => {
     expect(await api.infer({})).toBe('post_data');
     expect(await api.hmmTrack({})).toBe('post_data');
     expect(await api.hybridPlan({})).toBe('post_data');
+    expect(await api.planTrip({})).toBe('post_data');
+  });
+
+  it('auto-injects the default city into requests', async () => {
+    mocks.mockGet.mockClear();
+    mocks.mockPost.mockClear();
+
+    await api.getAttractions();
+    expect(mocks.mockGet).toHaveBeenCalledWith('/api/attractions?city=hyderabad');
+
+    await api.getGraph();
+    expect(mocks.mockGet).toHaveBeenCalledWith('/api/graph?city=hyderabad');
+
+    await api.getCities();
+    expect(mocks.mockGet).toHaveBeenCalledWith('/api/cities');
+
+    await api.getStates();
+    expect(mocks.mockGet).toHaveBeenCalledWith('/api/states');
+
+    await api.runSearch({ start_id: 1 });
+    expect(mocks.mockPost).toHaveBeenCalledWith(
+      '/api/search/run',
+      expect.objectContaining({ start_id: 1, city: 'hyderabad' })
+    );
+
+    await api.hybridPlan({});
+    expect(mocks.mockPost).toHaveBeenCalledWith(
+      '/api/hybrid/plan',
+      expect.objectContaining({ city: 'hyderabad' })
+    );
+  });
+
+  it('planTrip posts to /api/trip/plan with the payload and auto city', async () => {
+    mocks.mockPost.mockClear();
+
+    const payload = {
+      cities: ['hyderabad', 'jaipur'],
+      days_per_city: 1,
+      budget_inr: 4000,
+      interests: ['historical'],
+      max_time_min: 960,
+      start_city: 'hyderabad'
+    };
+    expect(await api.planTrip(payload)).toBe('post_data');
+    expect(mocks.mockPost).toHaveBeenCalledWith(
+      '/api/trip/plan',
+      expect.objectContaining({ ...payload, city: 'hyderabad' })
+    );
   });
 
   it('tests interceptors', () => {
